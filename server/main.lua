@@ -348,6 +348,8 @@ RegisterNetEvent('blaze_stretcher:server:load', function(gurneyNet, ambNet)
     if gst.pusher and gst.pusher ~= src and GetPlayerName(gst.pusher) then return Notify(src, Text.step_off, 'error') end
 
     gst:set('pusher', nil, true)
+    -- Fold it down first: it lowers while the doors open (Config.LoadDelay), then goes in
+    if Config.Bed.height.enabled and Config.Bed.height.lowerOnLoad then setBed(g, 'high', false) end
     gst:set('loadedIn', ambNet, true)
     ast:set('loadedStretcher', gurneyNet, true)
     setDoors(amb, data, true)
@@ -401,6 +403,14 @@ RegisterNetEvent('blaze_stretcher:server:unload', function(ambNet)
 
     setDoors(amb, ambData(amb), true)
     TriggerClientEvent('blaze_stretcher:client:detach', src, gurneyNet, ambNet)
+
+    -- Stand it back up once it's out
+    if Config.Bed.height.enabled and Config.Bed.height.raiseOnUnload then
+        SetTimeout(Config.LoadDelay + 400, function()
+            local gg = getGurney(gurneyNet)
+            if gg and not Entity(gg).state.loadedIn then setBed(gg, 'high', true) end
+        end)
+    end
 
     -- Patient who rode in a seat goes back onto the stretcher
     if transferred and GetPlayerName(transferred) and GetVehiclePedIsIn(GetPlayerPed(transferred), false) == amb then

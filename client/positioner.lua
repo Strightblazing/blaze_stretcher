@@ -85,6 +85,12 @@ RegisterNetEvent('blaze_stretcher:client:positioner', function()
     SetEntityCollision(g, false, false)
     SetVehicleDoorsLocked(g, 2)
 
+    -- Show it folded down, the way it rides when loaded
+    local H = Config.Bed.height
+    if H.enabled and H.lowerOnLoad then
+        if H.roofUpIsHigh ~= false then LowerConvertibleRoof(g, true) else RaiseConvertibleRoof(g, true) end
+    end
+
     for _, d in ipairs(PREVIEW_DOORS) do SetVehicleDoorOpen(amb, d, false, true) end
 
     local function attach()

@@ -1,1 +1,21 @@
-{}
+{
+    "2921305241": {
+        "label": "Yosemite XL Ambulance",
+        "patientSeat": false,
+        "rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+        },
+        "doors": [
+            2,
+            3
+        ],
+        "offset": {
+            "x": 0.0,
+            "y": -3.23999786376953,
+            "z": 0.72999960184097
+        },
+        "unloadDistance": 2
+    }
+}

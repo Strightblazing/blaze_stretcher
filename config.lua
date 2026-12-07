@@ -52,7 +52,9 @@ Config.AllowSelfBoard = true  -- players can sit or lie on an empty stretcher th
 Config.Bed = {
     -- Height uses the ONX convertible-roof animation (their "hold H").
     -- true = roof up is the high position. Flip it if Raise and Lower are swapped.
-    height = { enabled = true, roofUpIsHigh = true },
+    -- lowerOnLoad: fold down while being loaded (and in the /stretcherpos preview).
+    -- raiseOnUnload: stand back up when it comes out of the ambulance.
+    height = { enabled = true, roofUpIsHigh = true, lowerOnLoad = true, raiseOnUnload = true },
 
     -- Backrest: ONX mod part onx_gurney_seat1 (mod type 32 = seats).
     -- modIsFlat = true: the part being ON means the backrest is flat (tested 2026-12-07).
