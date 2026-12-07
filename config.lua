@@ -63,14 +63,15 @@ Config.Bed = {
     -- Lying pose played on the patient (ONX's seat pose only sits upright).
     -- Tried in order: the first one that exists is used. clip = nil means the
     -- clip name is looked up from clipCandidates.
+    -- Tested 2026-12-07: ONX's 'raised' pose is the flat one, 'lower' has the head up.
     lying = {
-        { dict = 'veh@gurney@lower@base' },
+        { dict = 'veh@gurney@raised@base', clip = 'sit_idle' },
         { dict = 'anim@gangops@morgue@table@', clip = 'body_search' },
     },
     lyingBackrestUp = {
-        { dict = 'veh@gurney@raised@base' },
+        { dict = 'veh@gurney@lower@base', clip = 'sit_idle' },
     },
-    clipCandidates = { 'sit', 'idle', 'base', 'sit_idle', 'idle_a', 'lie', 'lay', 'ps_idle', 'ds_idle' },
+    clipCandidates = { 'sit_idle', 'sit', 'idle', 'base', 'idle_a', 'lie', 'lay', 'ps_idle', 'ds_idle' },
 
     placedLieDown = true, -- patients placed by a medic lie down (false = sit upright)
 

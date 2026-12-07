@@ -126,16 +126,82 @@ local function hint(show)
     if show then lib.showTextUI(Text.patient_keys, { position = 'left-center' }) else lib.hideTextUI() end
 end
 
+-- The gurney this player is on as the patient (live natives, not the cache)
+local function myGurney()
+    local ped = PlayerPedId()
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh ~= 0 and Stretcher.IsGurney(veh) and GetPedInVehicleSeat(veh, Config.PatientSeat) == ped then
+        return veh, ped
+    end
+end
+
+-- Get off by ourselves: ONX's exit point is broken and the lying anim blocks GTA's own exit
+function Stretcher.GetOff()
+    local g, ped = myGurney()
+    if not g then return end
+    stopPose(ped)
+    ClearPedTasksImmediately(ped) -- warps the ped out of the seat
+    local pos = GetOffsetFromEntityInWorldCoords(g, 1.2, 0.0, 0.0)
+    SetEntityCoords(ped, pos.x, pos.y, pos.z, false, false, false, false)
+    print('[blaze_stretcher] patient got off')
+    -- patient.lua sees we left and tells the server
+end
+
+local ACTIONS = {
+    backrestUp = function(g) if B.backrest.enabled then Stretcher.SetBed(g, 'backrest', true) end end,
+    backrestDown = function(g) if B.backrest.enabled then Stretcher.SetBed(g, 'backrest', false) end end,
+    heightUp = function(g) if B.height.enabled then Stretcher.SetBed(g, 'high', true) end end,
+    heightDown = function(g) if B.height.enabled then Stretcher.SetBed(g, 'high', false) end end,
+    togglePose = function(g) Stretcher.SetBed(g, 'lie', not Stretcher.Bed(g).lie) end,
+}
+
+local lastAction = {}
+local function run(name, source)
+    local g, ped = myGurney()
+    if not g or IsEntityDead(ped) then return end
+    local now = GetGameTimer()
+    if now - (lastAction[name] or 0) < 300 then return end -- both input paths fire for one press
+    lastAction[name] = now
+    print(('[blaze_stretcher] patient key: %s (%s)'):format(name, source))
+    if name == 'getOff' then
+        if Config.PatientCanLeave then Stretcher.GetOff() end
+    else
+        ACTIONS[name](g)
+    end
+end
+
+-- Path 1: FiveM key bindings (players can rebind these in Settings > Key Bindings > FiveM)
+local KEYBIND_DEFAULTS = {
+    backrestUp = 'UP', backrestDown = 'DOWN', heightUp = 'PAGEUP', heightDown = 'PAGEDOWN', togglePose = 'L',
+}
+if B.patientKeys then
+    for name, key in pairs(KEYBIND_DEFAULTS) do
+        lib.addKeybind({
+            name = 'blaze_stretcher_' .. name,
+            description = 'Stretcher (patient): ' .. name,
+            defaultKey = key,
+            onPressed = function() run(name, 'keybind') end,
+        })
+    end
+end
+
+RegisterCommand('stretcheroff', function()
+    if myGurney() then Stretcher.GetOff() end
+end, false)
+
+-- Path 2: read the controls directly every frame
+local EXIT_CONTROLS = { 23, 75 } -- F (on foot / in vehicle)
+
 CreateThread(function()
     local k = B.keys
+    local active = false
     while true do
         local sleep = 500
-        local ped = PlayerPedId()
-        local veh = GetVehiclePedIsIn(ped, false)
+        local g, ped = myGurney()
 
-        if veh ~= 0 and Stretcher.IsGurney(veh) and GetPedInVehicleSeat(veh, Config.PatientSeat) == ped then
+        if g then
             sleep = 0
-            local bed = Stretcher.Bed(veh)
+            local bed = Stretcher.Bed(g)
 
             -- Pose
             if bed.lie then
@@ -151,26 +217,36 @@ CreateThread(function()
                 stopPose(ped)
             end
 
-            -- Keys
-            if B.patientKeys and not IsEntityDead(ped) then
+            local alive = not IsEntityDead(ped)
+            if not active then
+                active = true
+                print(('[blaze_stretcher] patient controls on (alive %s)'):format(tostring(alive)))
+            end
+
+            -- Get off with F
+            for i = 1, #EXIT_CONTROLS do DisableControlAction(0, EXIT_CONTROLS[i], true) end
+            if alive and Config.PatientCanLeave then
+                for i = 1, #EXIT_CONTROLS do
+                    if IsDisabledControlJustPressed(0, EXIT_CONTROLS[i]) then run('getOff', 'control') break end
+                end
+            end
+
+            -- Bed keys
+            if B.patientKeys and alive then
                 hint(true)
-                for _, c in pairs(k) do DisableControlAction(0, c, true) end
-                if B.backrest.enabled and IsDisabledControlJustPressed(0, k.backrestUp) then
-                    Stretcher.SetBed(veh, 'backrest', true)
-                elseif B.backrest.enabled and IsDisabledControlJustPressed(0, k.backrestDown) then
-                    Stretcher.SetBed(veh, 'backrest', false)
-                elseif B.height.enabled and IsDisabledControlJustPressed(0, k.heightUp) then
-                    Stretcher.SetBed(veh, 'high', true)
-                elseif B.height.enabled and IsDisabledControlJustPressed(0, k.heightDown) then
-                    Stretcher.SetBed(veh, 'high', false)
-                elseif IsDisabledControlJustPressed(0, k.togglePose) then
-                    Stretcher.SetBed(veh, 'lie', not bed.lie)
+                for name, c in pairs(k) do
+                    DisableControlAction(0, c, true)
+                    if IsDisabledControlJustPressed(0, c) then run(name, 'control') end
                 end
             else
                 hint(false)
             end
         else
-            if playing then stopPose(ped) end
+            if active then
+                active = false
+                print('[blaze_stretcher] patient controls off')
+            end
+            if playing then stopPose(ped or PlayerPedId()) end
             hint(false)
         end
         Wait(sleep)
