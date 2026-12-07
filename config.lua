@@ -55,7 +55,9 @@ Config.Bed = {
     height = { enabled = true, roofUpIsHigh = true },
 
     -- Backrest: ONX mod part onx_gurney_seat1 (mod type 32 = seats).
-    backrest = { enabled = true, modType = 32, upIndex = 0 },
+    -- modIsFlat = true: the part being ON means the backrest is flat (tested 2026-12-07).
+    -- Flip it if Raise and Lower backrest are swapped.
+    backrest = { enabled = true, modType = 32, upIndex = 0, modIsFlat = true },
 
     -- Push handle: ONX mod part onx_gurney_handle1. 'auto' finds its mod type.
     handle = { enabled = true, modType = 'auto', outIndex = 0 },
