@@ -115,6 +115,17 @@ CreateThread(function()
                     sleep = 0
                     if not Config.PatientCanLeave then DisableControlAction(0, 75, true) end
 
+                    -- Loaded in an ambulance: ONX's seat keeps the patient's collision on, which
+                    -- would push them out through the ambulance roof. Ignore that ambulance only.
+                    local loadedIn = gurney and DoesEntityExist(gurney) and Entity(gurney).state.loadedIn
+                    if loadedIn and NetworkDoesNetworkIdExist(loadedIn) then
+                        local amb = NetworkGetEntityFromNetworkId(loadedIn)
+                        if amb ~= 0 then
+                            SetEntityNoCollisionEntity(ped, amb, true)
+                            SetEntityNoCollisionEntity(amb, ped, true)
+                        end
+                    end
+
                     -- Stop medical scripts' "dead in vehicle" anims fighting the gurney pose
                     if Config.Medical.poseGuard and veh and Stretcher.IsGurney(veh) then
                         for i = 1, #guard do
