@@ -24,7 +24,9 @@ Config.PatientSeat = 0  -- gurney "passenger" node: the patient
 --  'attach' = medic plays a push animation and the gurney is attached in front.
 -- Test both on Monday and keep whichever looks better with the ONX model.
 ---------------------------------------------------------------------
-Config.PushMode = 'drive'
+-- ONX's control seat plays a plain sitting pose (their push clipset is commented out),
+-- so 'attach' is the default.
+Config.PushMode = 'attach'
 Config.MaxPushSpeed = 2.2 -- m/s while in 'drive' mode (about walking/jogging pace)
 
 Config.Attach = {

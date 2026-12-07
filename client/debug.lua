@@ -30,7 +30,57 @@ RegisterCommand('stretcherdebug', function()
         add('HasPatient %s, PushMode %s', tostring(Stretcher.HasPatient(g)), Config.PushMode)
     end
 
+    if g then
+        add('Roof (height) state: %d  (0 up, 1 lowering, 2 down, 3 raising)', GetConvertibleRoofState(g))
+        SetVehicleModKit(g, 0)
+        for t = 0, 49 do
+            local n = GetNumVehicleMods(g, t)
+            if n > 0 then add('Mod type %d: %d option(s), current %d', t, n, GetVehicleMod(g, t)) end
+        end
+    end
+
     local text = table.concat(lines, '\n')
     print('[blaze_stretcher debug]\n' .. text)
     lib.notify({ title = 'Stretcher debug', description = text, type = 'inform', duration = 20000 })
+end, false)
+
+-- /stretchertest : try the ONX gurney's moving parts on the nearest gurney
+--   /stretchertest roof          toggle the height (convertible-roof animation)
+--   /stretchertest mod 32 0      set mod type 32 to option 0 (-1 removes it)
+--   /stretchertest pose raised   play a gurney lying pose on yourself (raised | lower), optional clip name
+--   /stretchertest stop          stop the test pose
+RegisterCommand('stretchertest', function(_, args)
+    local ped = PlayerPedId()
+    local what = args[1]
+
+    if what == 'pose' or what == 'stop' then
+        if what == 'stop' then return ClearPedTasks(ped) end
+        local dict = ('veh@gurney@%s@base'):format(args[2] == 'lower' and 'lower' or 'raised')
+        local clip = args[3] or 'sit'
+        if not DoesAnimDictExist(dict) then return print(('[blaze_stretcher] %s does not exist'):format(dict)) end
+        lib.requestAnimDict(dict)
+        TaskPlayAnim(ped, dict, clip, 8.0, 8.0, -1, 1, 0, false, false, false)
+        Wait(200)
+        local playing = IsEntityPlayingAnim(ped, dict, clip, 3)
+        print(('[blaze_stretcher] %s / %s playing: %s'):format(dict, clip, tostring(playing)))
+        return Notify(('%s / %s: %s'):format(dict, clip, playing and 'playing' or 'not found'), playing and 'success' or 'error')
+    end
+
+    local g = Stretcher.ClosestGurney(GetEntityCoords(ped), 6.0)
+    if not g then return Notify(Text.no_gurney, 'error') end
+    if not Stretcher.TakeControl(g) then return Notify(Text.control_failed, 'error') end
+
+    if what == 'roof' then
+        local state = GetConvertibleRoofState(g)
+        if state == 0 then LowerConvertibleRoof(g, false) else RaiseConvertibleRoof(g, false) end
+        Notify(('Roof state was %d, toggled'):format(state))
+    elseif what == 'mod' then
+        local t, i = tonumber(args[2]), tonumber(args[3])
+        if not t or not i then return Notify('Use: /stretchertest mod <type> <option>', 'error') end
+        SetVehicleModKit(g, 0)
+        if i < 0 then RemoveVehicleMod(g, t) else SetVehicleMod(g, t, i, false) end
+        Notify(('Mod type %d set to %d'):format(t, i))
+    else
+        Notify('Use: /stretchertest roof | mod <type> <option> | pose raised|lower [clip] | stop', 'error')
+    end
 end, false)
