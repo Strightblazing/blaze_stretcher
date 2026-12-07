@@ -50,12 +50,29 @@ RegisterNetEvent('blaze_stretcher:client:detach', function(gurneyNet, ambNet)
     Notify(Text.unloaded, 'success')
 end)
 
-function Stretcher.Spawn(coords, heading, ambNet)
-    local ok, err = lib.callback.await('blaze_stretcher:canSpawn', false, ambNet)
-    if not ok then return Notify(err or Text.not_medic, 'error') end
+local function settle(veh)
+    if Stretcher.TakeControl(veh, 1500) then
+        SetVehicleOnGroundProperly(veh)
+        SetVehicleDirtLevel(veh, 0.0)
+    end
+end
 
+function Stretcher.Spawn(coords, heading, ambNet)
     local model = Config.GurneyModel
     if not IsModelInCdimage(model) then return Notify(Text.model_missing, 'error') end
+
+    -- Server-created gurney (works with sv_entityLockdown)
+    if Config.SpawnOnServer then
+        local net, err = lib.callback.await('blaze_stretcher:spawn', false,
+            { x = coords.x, y = coords.y, z = coords.z }, heading, ambNet)
+        if not net then return Notify(err or Text.not_medic, 'error') end
+        local veh = Stretcher.NetToEntity(net)
+        if veh then settle(veh) end
+        return veh
+    end
+
+    local ok, err = lib.callback.await('blaze_stretcher:canSpawn', false, ambNet)
+    if not ok then return Notify(err or Text.not_medic, 'error') end
     lib.requestModel(model)
 
     local veh = CreateVehicle(model, coords.x, coords.y, coords.z, heading, true, false)

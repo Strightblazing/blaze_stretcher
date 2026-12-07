@@ -36,12 +36,14 @@ It works with **any ambulance**. The loaded position for each ambulance model is
 ## Status
 The code is written but has **not been run in game yet**. The user now has the ONX gurney.
 
+## Done (2026-12-07)
+1. **Bug review.** Deleting a gurney now clears the ambulance's `stretcherNet` and `loadedStretcher` (`removeGurney`), and clients check that a net id really is a gurney (`Stretcher.NetIsGurney`), because net ids get reused. A patient who rode in an ambulance seat frees the gurney when they get out. The patient sync loop pauses during seat warps and uses live natives. A door-close token stops an old auto-close from shutting the doors on the next load. Stretchers are rebuilt from `blazeStretcher` state after a resource restart. `place` refuses players already on a stretcher. `setPusher` checks distance, `attachFailed` checks the job, and the non-EMS notification in the control seat no longer spams.
+2. **Server-side spawn.** `Config.SpawnOnServer` / `Config.GurneyVehicleType` use the `blaze_stretcher:spawn` callback (`CreateVehicleServerSetter`). Both paths share `checkSpawn`.
+
 ## Next tasks
-1. **Review everything for bugs.** Look especially at net id and entity ownership, state bags going stale after an entity is deleted, and race conditions after seat warps. Use live natives rather than the ox_lib `cache` right after a warp.
-2. **Add a server-side spawn option.** Add `Config.SpawnOnServer` and `Config.GurneyVehicleType`, and spawn with `CreateVehicleServerSetter`, so spawning still works when `sv_entityLockdown` blocks client-created entities. Move the checks from `canSpawn` into a shared function so both spawn paths use it.
-3. **Test in game with the user and tune:**
+1. **Test in game with the user and tune:**
    - `PushMode`: try drive mode versus attach mode.
    - Seat numbers: confirm -1 is the medic and 0 is the patient.
    - `deadAttach` offset: where fully dead players sit on the gurney.
    - `poseGuardAnims`: add any animations the user's medical script plays.
-4. **Set up positions** with `/stretcherpos` for each of the user's SAMS ambulance models.
+2. **Set up positions** with `/stretcherpos` for each of the user's SAMS ambulance models.

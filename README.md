@@ -12,6 +12,7 @@ Requires: `ox_lib`, `ox_target`, and the ONX gurney (`onx_gurney`). Frameworks: 
    add_ace group.admin blaze_stretcher.admin allow
    ```
 4. Set your EMS job names in `config.lua` (`Config.Jobs`).
+5. If your server uses `sv_entityLockdown`, set `Config.SpawnOnServer = true` so the server creates the gurneys. If server-spawned gurneys behave oddly, try `Config.GurneyVehicleType = 'trailer'`.
 
 ## Set up each ambulance (once per model)
 1. Spawn the ambulance and stand at the back.

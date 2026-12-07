@@ -63,10 +63,15 @@ function Stretcher.IsLoaded(gurney)
     return Entity(gurney).state.loadedIn ~= nil
 end
 
+-- Net id still points at a gurney (net ids get reused after an entity is deleted)
+function Stretcher.NetIsGurney(n)
+    if type(n) ~= 'number' or not NetworkDoesNetworkIdExist(n) then return false end
+    return Stretcher.IsGurney(NetworkGetEntityFromNetworkId(n))
+end
+
 -- Ambulance has a stretcher loaded (ignores stale state if that gurney was deleted)
 function Stretcher.HasLoaded(amb)
-    local n = Entity(amb).state.loadedStretcher
-    return n ~= nil and NetworkDoesNetworkIdExist(n)
+    return Stretcher.NetIsGurney(Entity(amb).state.loadedStretcher)
 end
 
 function Stretcher.HasPatient(gurney)

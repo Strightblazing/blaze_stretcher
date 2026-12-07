@@ -77,7 +77,7 @@ lib.addKeybind({
 
 -- Drive mode: speed limit, EMS-only control node, pusher state
 CreateThread(function()
-    local driving
+    local driving, warned = nil, 0
     while true do
         local sleep = 1000
         local veh = cache.vehicle
@@ -86,7 +86,10 @@ CreateThread(function()
             sleep = 250
             if not Bridge.IsMedic() then
                 TaskLeaveVehicle(cache.ped, veh, 16)
-                Notify(Text.not_medic, 'error')
+                if GetGameTimer() - warned > 3000 then
+                    warned = GetGameTimer()
+                    Notify(Text.not_medic, 'error')
+                end
             else
                 SetVehicleMaxSpeed(veh, Config.MaxPushSpeed)
                 if driving ~= veh then

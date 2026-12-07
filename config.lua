@@ -99,6 +99,13 @@ Config.DoorCloseDelay = 2500
 Config.SpawnFromAmbulance = true -- "Get stretcher" on any ambulance that has a saved position
 Config.MaxStretchersPerPlayer = 1
 
+-- true = the server creates the gurney (CreateVehicleServerSetter). Turn this on if your
+-- server uses sv_entityLockdown, which stops clients creating networked entities.
+Config.SpawnOnServer = false
+-- Vehicle type the server spawns the gurney as: 'automobile', 'bike', 'trailer', etc.
+-- If server spawns float or fall over, try 'trailer'.
+Config.GurneyVehicleType = 'automobile'
+
 Config.Commands = {
     spawn = 'stretcher',     -- set to false to disable
     delete = 'delstretcher', -- set to false to disable

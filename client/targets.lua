@@ -65,7 +65,8 @@ exports.ox_target:addModel(Config.GurneyModel, {
         label = Text.lie_on,
         distance = dist,
         canInteract = function(entity)
-            return Config.AllowSelfBoard and not Stretcher.editing
+            return Config.AllowSelfBoard and not Stretcher.editing and not Stretcher.pushing
+                and not LocalPlayer.state.onStretcher
                 and not Stretcher.IsLoaded(entity)
                 and not Stretcher.HasPatient(entity)
         end,
@@ -128,9 +129,8 @@ exports.ox_target:addGlobalVehicle({
         canInteract = function(entity)
             if not Config.SpawnFromAmbulance or not medic() then return false end
             if not Stretcher.GetAmbulanceData(entity) or not Stretcher.NearRear(entity) then return false end
-            local st = Entity(entity).state
             if Stretcher.HasLoaded(entity) then return false end
-            return not (st.stretcherNet and NetworkDoesNetworkIdExist(st.stretcherNet))
+            return not Stretcher.NetIsGurney(Entity(entity).state.stretcherNet)
         end,
         onSelect = function(data) Stretcher.GetFromAmbulance(data.entity) end,
     },

@@ -73,12 +73,18 @@ local function canUse(src)
     return Bridge.IsMedic(src) or Bridge.IsAdmin(src)
 end
 
+local doorTokens = {} -- [ambulance entity] = latest door change, so an old auto-close can't shut the doors mid-load
+
 local function setDoors(amb, data, open)
     local doors = (data and data.doors) or Config.DefaultAmbulance.doors
+    local token = (doorTokens[amb] or 0) + 1
+    doorTokens[amb] = token
     Entity(amb).state:set('stretcherDoors', { open = open, doors = doors, t = GetGameTimer() }, true)
 
     if open and Config.AutoCloseDoors then
         SetTimeout(Config.LoadDelay + Config.DoorCloseDelay, function()
+            if doorTokens[amb] ~= token then return end
+            doorTokens[amb] = nil
             if DoesEntityExist(amb) then
                 Entity(amb).state:set('stretcherDoors', { open = false, doors = doors, t = GetGameTimer() }, true)
             end
@@ -86,10 +92,49 @@ local function setDoors(amb, data, open)
     end
 end
 
+-- Clear an ambulance state bag that still points at this gurney (net ids get reused after a delete)
+local function clearAmbRef(ambNet, key, gurneyNet)
+    local amb = ambNet and getEntity(ambNet)
+    if amb and Entity(amb).state[key] == gurneyNet then
+        Entity(amb).state:set(key, nil, true)
+    end
+end
+
+local function removeGurney(netId, g)
+    local info = stretchers[netId]
+    g = g or getGurney(netId)
+    if g then
+        clearAmbRef(Entity(g).state.loadedIn, 'loadedStretcher', netId)
+        DeleteEntity(g)
+    end
+    if info then clearAmbRef(info.amb, 'stretcherNet', netId) end
+    stretchers[netId] = nil
+end
+
+local function registerGurney(netId, ent, owner, ambNet)
+    if SetEntityOrphanMode then SetEntityOrphanMode(ent, 2) end -- keep it if the spawner leaves
+    Entity(ent).state:set('blazeStretcher', true, true)
+
+    local amb = ambNet and getEntity(ambNet)
+    if amb and #(GetEntityCoords(amb) - GetEntityCoords(ent)) > 15.0 then amb = nil end
+    stretchers[netId] = { owner = owner, lastActive = os.time(), amb = amb and ambNet or nil }
+    if amb then Entity(amb).state:set('stretcherNet', netId, true) end
+end
+
+-- Rebuild the list after a resource restart so old stretchers still get cleaned up
+CreateThread(function()
+    for _, veh in ipairs(GetAllVehicles()) do
+        if ModelKey(GetEntityModel(veh)) == GurneyKey and Entity(veh).state.blazeStretcher then
+            stretchers[NetworkGetNetworkIdFromEntity(veh)] = { lastActive = os.time() }
+        end
+    end
+end)
+
 ---------------------------------------------------------------------
 -- Spawning / storing
 ---------------------------------------------------------------------
-lib.callback.register('blaze_stretcher:canSpawn', function(src, ambNet)
+-- Shared by both spawn paths (client-created and server-created)
+local function checkSpawn(src, ambNet)
     if not canUse(src) then return false, Text.not_medic end
 
     local count = 0
@@ -99,20 +144,28 @@ lib.callback.register('blaze_stretcher:canSpawn', function(src, ambNet)
     if count >= Config.MaxStretchersPerPlayer then return false, Text.limit end
 
     if ambNet then
+        if not Config.SpawnFromAmbulance then return false, Text.no_permission end
         local amb = getEntity(ambNet)
         if not amb then return false, Text.no_vehicle end
         if distTo(src, amb) > 10.0 then return false, Text.too_far end
+        if not ambData(amb) then return false, Text.no_position end
         local st = Entity(amb).state
         if (st.stretcherNet and getGurney(st.stretcherNet)) or (st.loadedStretcher and getGurney(st.loadedStretcher)) then
             return false, Text.has_stretcher
         end
     end
     return true
+end
+
+-- Client-side spawn path
+lib.callback.register('blaze_stretcher:canSpawn', function(src, ambNet)
+    if Config.SpawnOnServer then return false end
+    return checkSpawn(src, ambNet)
 end)
 
 RegisterNetEvent('blaze_stretcher:server:register', function(netId, ambNet)
     local src = source
-    if not canUse(src) or type(netId) ~= 'number' then return end
+    if Config.SpawnOnServer or not canUse(src) or type(netId) ~= 'number' or stretchers[netId] then return end
 
     CreateThread(function()
         local ent, untilTime = nil, GetGameTimer() + 3000
@@ -120,15 +173,29 @@ RegisterNetEvent('blaze_stretcher:server:register', function(netId, ambNet)
             ent = getGurney(netId)
             if not ent then Wait(50) end
         until ent or GetGameTimer() > untilTime
-        if not ent then return end
-
-        if SetEntityOrphanMode then SetEntityOrphanMode(ent, 2) end -- keep it if the spawner leaves
-        stretchers[netId] = { owner = src, lastActive = os.time(), amb = ambNet }
-        Entity(ent).state:set('blazeStretcher', true, true)
-
-        local amb = ambNet and getEntity(ambNet)
-        if amb then Entity(amb).state:set('stretcherNet', netId, true) end
+        if not ent or distTo(src, ent) > 15.0 then return end
+        registerGurney(netId, ent, src, ambNet)
     end)
+end)
+
+-- Server-side spawn path (Config.SpawnOnServer): still works when sv_entityLockdown blocks client entities
+lib.callback.register('blaze_stretcher:spawn', function(src, coords, heading, ambNet)
+    if not Config.SpawnOnServer then return false end
+    local ok, err = checkSpawn(src, ambNet)
+    if not ok then return false, err end
+
+    local x, y, z = tonumber(coords and coords.x), tonumber(coords and coords.y), tonumber(coords and coords.z)
+    if not (x and y and z) then return false end
+    if #(GetEntityCoords(GetPlayerPed(src)) - vec3(x, y, z)) > 12.0 then return false, Text.too_far end
+
+    local ent = CreateVehicleServerSetter(Config.GurneyModel, Config.GurneyVehicleType, x, y, z, tonumber(heading) or 0.0)
+    local untilTime = GetGameTimer() + 3000
+    while (not ent or ent == 0 or not DoesEntityExist(ent)) and GetGameTimer() < untilTime do Wait(0) end
+    if not ent or ent == 0 or not DoesEntityExist(ent) then return false, Text.model_missing end
+
+    local netId = NetworkGetNetworkIdFromEntity(ent)
+    registerGurney(netId, ent, src, ambNet)
+    return netId
 end)
 
 RegisterNetEvent('blaze_stretcher:server:store', function(gurneyNet)
@@ -140,8 +207,7 @@ RegisterNetEvent('blaze_stretcher:server:store', function(gurneyNet)
     if occupied(g) then return Notify(src, Text.occupied, 'error') end
     if Entity(g).state.loadedIn then return end
 
-    DeleteEntity(g)
-    stretchers[gurneyNet] = nil
+    removeGurney(gurneyNet, g)
 end)
 
 ---------------------------------------------------------------------
@@ -162,6 +228,7 @@ RegisterNetEvent('blaze_stretcher:server:place', function(target, gurneyNet)
         return Notify(src, Text.too_far, 'error')
     end
     if getPatient(g) or GetPedInVehicleSeat(g, Config.PatientSeat) ~= 0 then return Notify(src, Text.seat_taken, 'error') end
+    if Player(target).state.onStretcher then return Notify(src, Text.seat_taken, 'error') end
     if not Config.AllowConscious and not Medical.IsDowned(target) then
         return Notify(src, Text.not_downed, 'error')
     end
@@ -191,7 +258,8 @@ RegisterNetEvent('blaze_stretcher:server:setPusher', function(gurneyNet, pushing
     local st = Entity(g).state
 
     if pushing then
-        if not Bridge.IsMedic(src) then return end
+        if not Bridge.IsMedic(src) or distTo(src, g) > 6.0 then return end
+        if st.pusher and st.pusher ~= src and GetPlayerName(st.pusher) then return end
         st:set('pusher', src, true)
     elseif st.pusher == src then
         st:set('pusher', nil, true)
@@ -258,6 +326,7 @@ RegisterNetEvent('blaze_stretcher:server:load', function(gurneyNet, ambNet)
 end)
 
 RegisterNetEvent('blaze_stretcher:server:attachFailed', function(gurneyNet, ambNet)
+    if not canUse(source) then return end
     local g, amb = getGurney(gurneyNet), getEntity(ambNet)
     if g and Entity(g).state.loadedIn == ambNet then
         Entity(g).state:set('loadedIn', nil, true)
@@ -278,10 +347,11 @@ RegisterNetEvent('blaze_stretcher:server:unload', function(ambNet)
 
     local ast = Entity(amb).state
     local gurneyNet = ast.loadedStretcher
+    if not gurneyNet then return end
     ast:set('loadedStretcher', nil, true)
 
-    local g = gurneyNet and getGurney(gurneyNet)
-    if not g then return end
+    local g = getGurney(gurneyNet)
+    if not g or Entity(g).state.loadedIn ~= ambNet then return end
 
     local gst = Entity(g).state
     local transferred = gst.transferred
@@ -397,7 +467,7 @@ CreateThread(function()
         for netId, info in pairs(stretchers) do
             local g = getGurney(netId)
             if not g then
-                stretchers[netId] = nil
+                removeGurney(netId) -- deleted by something else: drop stale ambulance refs too
             else
                 local st = Entity(g).state
                 if st.loadedIn then
@@ -407,16 +477,12 @@ CreateThread(function()
                         -- Ambulance was stored/deleted with the stretcher inside
                         st:set('loadedIn', nil, true)
                         st:set('transferred', nil, true)
-                        if not occupied(g) then
-                            DeleteEntity(g)
-                            stretchers[netId] = nil
-                        end
+                        if not occupied(g) then removeGurney(netId, g) end
                     end
                 elseif occupied(g) or st.pusher or playerNear(g, 30.0) then
                     info.lastActive = now
                 elseif Config.Cleanup.enabled and now - info.lastActive > Config.Cleanup.minutes * 60 then
-                    DeleteEntity(g)
-                    stretchers[netId] = nil
+                    removeGurney(netId, g)
                 end
             end
         end
