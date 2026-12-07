@@ -1,6 +1,7 @@
 -- /stretcherpos : place the gurney inside an ambulance and save it for that model
 local PC = Config.Positioner
-local BLOCKED = { 10, 11, 21, 24, 25, 37, 38, 44, 140, 141, 142, 172, 173, 174, 175, 177, 191, 194 }
+local BLOCKED = { 10, 11, 21, 24, 25, 37, 38, 44, 74, 140, 141, 142, 172, 173, 174, 175, 177, 191, 194 }
+local folded = true -- preview shown folded (how it rides when loaded)
 local PREVIEW_DOORS = { 2, 3, 5 }
 
 local function f3(v) return ('%.3f'):format(v) end
@@ -11,7 +12,8 @@ local function showUi(label, off, rot)
         ('X %s · Y %s · Z %s · Rot %s°'):format(f3(off.x), f3(off.y), f3(off.z), ('%.1f'):format(rot.z)),
         '[↑/↓] forward/back · [←/→] left/right',
         '[PgUp/PgDn] up/down · [Q/E] rotate',
-        '[Shift] fine · [Enter] save · [Backspace] cancel',
+        ('[H] %s · [Shift] fine'):format(folded and 'Folded (as loaded)' or 'Standing'),
+        '[Enter] save · [Backspace] cancel',
     }, '  \n'), { position = 'left-center' })
 end
 
@@ -85,10 +87,22 @@ RegisterNetEvent('blaze_stretcher:client:positioner', function()
     SetEntityCollision(g, false, false)
     SetVehicleDoorsLocked(g, 2)
 
-    -- Show it folded down, the way it rides when loaded
+    -- Show it folded down, the way it rides when loaded. The fold is ONX's convertible-roof
+    -- animation, which only plays once its dict is loaded, so load it and keep re-applying.
     local H = Config.Bed.height
-    if H.enabled and H.lowerOnLoad then
-        if H.roofUpIsHigh ~= false then LowerConvertibleRoof(g, true) else RaiseConvertibleRoof(g, true) end
+    local canFold = H.enabled
+    folded = canFold and H.lowerOnLoad ~= false
+    if canFold then pcall(lib.requestAnimDict, 'va_onx_gurney', 3000) end
+
+    local function applyFold()
+        if not canFold then return end
+        local roofDown = (folded == (H.roofUpIsHigh ~= false))
+        local state = GetConvertibleRoofState(g)
+        if roofDown and state ~= 2 then
+            LowerConvertibleRoof(g, true)
+        elseif not roofDown and state ~= 0 then
+            RaiseConvertibleRoof(g, true)
+        end
     end
 
     for _, d in ipairs(PREVIEW_DOORS) do SetVehicleDoorOpen(amb, d, false, true) end
@@ -105,6 +119,12 @@ RegisterNetEvent('blaze_stretcher:client:positioner', function()
         local lastUi = 0
         while Stretcher.editing do
             for i = 1, #BLOCKED do DisableControlAction(0, BLOCKED[i], true) end
+            applyFold()
+
+            if canFold and IsDisabledControlJustPressed(0, 74) then -- H
+                folded = not folded
+                showUi(label, off, rot)
+            end
 
             local fine = IsDisabledControlPressed(0, 21)
             local m = fine and PC.fineMove or PC.move
