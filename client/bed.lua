@@ -53,7 +53,9 @@ local function apply(g, bed)
         end
     end
     if B.backrest.enabled and bed.backrest ~= nil then
-        setMod(g, B.backrest.modType, bed.backrest, B.backrest.upIndex)
+        local modOn = bed.backrest
+        if B.backrest.modIsFlat then modOn = not bed.backrest end
+        setMod(g, B.backrest.modType, modOn, B.backrest.upIndex)
     end
     if B.handle.enabled and bed.handle ~= nil then
         setMod(g, getHandleType(g), bed.handle, B.handle.outIndex)
