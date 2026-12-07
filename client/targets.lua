@@ -221,6 +221,7 @@ exports.ox_target:addGlobalVehicle({
         onSelect = function(data)
             local g = Stretcher.LoadableGurney(data.entity)
             if not g then return Notify(Text.no_gurney, 'error') end
+            if Stretcher.pushing == g then Stretcher.StopPush() end
             TriggerServerEvent('blaze_stretcher:server:load', VehToNet(g), VehToNet(data.entity))
         end,
     },

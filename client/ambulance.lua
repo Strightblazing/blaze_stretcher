@@ -24,30 +24,33 @@ RegisterNetEvent('blaze_stretcher:client:attach', function(gurneyNet, ambNet)
     Wait(Config.LoadDelay)
 
     if not Stretcher.TakeControl(g) then
-        Notify(Text.control_failed, 'error')
         return TriggerServerEvent('blaze_stretcher:server:attachFailed', gurneyNet, ambNet)
     end
 
     local o, r = data.offset, data.rotation
     AttachEntityToEntity(g, amb, 0, o.x + 0.0, o.y + 0.0, o.z + 0.0, r.x + 0.0, r.y + 0.0, r.z + 0.0,
         false, false, false, false, 2, true)
-    Notify(Text.loaded, 'success')
+    TriggerServerEvent('blaze_stretcher:server:moveDone', gurneyNet, 'attach')
 end)
 
 RegisterNetEvent('blaze_stretcher:client:detach', function(gurneyNet, ambNet)
     local g, amb = Stretcher.NetToEntity(gurneyNet), Stretcher.NetToEntity(ambNet)
-    if not g or not amb then return end
+    if not g or not amb then
+        return TriggerServerEvent('blaze_stretcher:server:detachFailed', gurneyNet, ambNet)
+    end
     local data = Stretcher.GetAmbulanceData(amb) or {}
 
     Wait(Config.LoadDelay)
-    if not Stretcher.TakeControl(g) then return Notify(Text.control_failed, 'error') end
+    if not Stretcher.TakeControl(g) then
+        return TriggerServerEvent('blaze_stretcher:server:detachFailed', gurneyNet, ambNet)
+    end
 
     DetachEntity(g, true, true)
     local pos = Stretcher.RearPoint(amb, data.unloadDistance or Config.DefaultAmbulance.unloadDistance)
     SetEntityCoords(g, pos.x, pos.y, pos.z, false, false, false, false)
     SetEntityHeading(g, GetEntityHeading(amb) + (data.unloadHeading or 0.0))
     SetVehicleOnGroundProperly(g)
-    Notify(Text.unloaded, 'success')
+    TriggerServerEvent('blaze_stretcher:server:moveDone', gurneyNet, 'detach')
 end)
 
 local function settle(veh)

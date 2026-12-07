@@ -328,6 +328,28 @@ end)
 ---------------------------------------------------------------------
 -- Loading / unloading
 ---------------------------------------------------------------------
+-- Only the player whose game owns the gurney can move it, and GTA won't hand over
+-- control of a vehicle another player sits in (the patient). So the owner does it.
+local pendingMove = {} -- [gurneyNet] = { target, medic, ambNet, kind }
+
+local function moverFor(g, fallback)
+    local owner = NetworkGetEntityOwner(g)
+    if owner and owner > 0 and GetPlayerName(owner) then return owner end
+    return fallback
+end
+
+local function startMove(kind, g, gurneyNet, ambNet, medic)
+    local target = moverFor(g, medic)
+    pendingMove[gurneyNet] = { target = target, medic = medic, ambNet = ambNet, kind = kind }
+    TriggerClientEvent('blaze_stretcher:client:' .. kind, target, gurneyNet, ambNet)
+end
+
+RegisterNetEvent('blaze_stretcher:server:moveDone', function(gurneyNet, kind)
+    local p = pendingMove[gurneyNet]
+    if not p or p.target ~= source or p.kind ~= kind then return end
+    pendingMove[gurneyNet] = nil
+    Notify(p.medic, kind == 'attach' and Text.loaded or Text.unloaded, 'success')
+end)
 RegisterNetEvent('blaze_stretcher:server:load', function(gurneyNet, ambNet)
     local src = source
     if not Bridge.IsMedic(src) then return Notify(src, Text.not_medic, 'error') end
@@ -353,7 +375,7 @@ RegisterNetEvent('blaze_stretcher:server:load', function(gurneyNet, ambNet)
     gst:set('loadedIn', ambNet, true)
     ast:set('loadedStretcher', gurneyNet, true)
     setDoors(amb, data, true)
-    TriggerClientEvent('blaze_stretcher:client:attach', src, gurneyNet, ambNet)
+    startMove('attach', g, gurneyNet, ambNet, src)
 
     -- Optional: move the patient into a real seat for the ride
     if data.patientSeat then
@@ -369,7 +391,10 @@ RegisterNetEvent('blaze_stretcher:server:load', function(gurneyNet, ambNet)
 end)
 
 RegisterNetEvent('blaze_stretcher:server:attachFailed', function(gurneyNet, ambNet)
-    if not canUse(source) then return end
+    local p = pendingMove[gurneyNet]
+    if not p or p.target ~= source or p.kind ~= 'attach' then return end
+    pendingMove[gurneyNet] = nil
+    Notify(p.medic, Text.control_failed, 'error')
     local g, amb = getGurney(gurneyNet), getEntity(ambNet)
     if g and Entity(g).state.loadedIn == ambNet then
         Entity(g).state:set('loadedIn', nil, true)
@@ -377,6 +402,19 @@ RegisterNetEvent('blaze_stretcher:server:attachFailed', function(gurneyNet, ambN
     end
     if amb and Entity(amb).state.loadedStretcher == gurneyNet then
         Entity(amb).state:set('loadedStretcher', nil, true)
+    end
+end)
+
+-- The owner couldn't move it out: it's still inside, so put the loaded state back
+RegisterNetEvent('blaze_stretcher:server:detachFailed', function(gurneyNet, ambNet)
+    local p = pendingMove[gurneyNet]
+    if not p or p.target ~= source or p.kind ~= 'detach' then return end
+    pendingMove[gurneyNet] = nil
+    Notify(p.medic, Text.control_failed, 'error')
+    local g, amb = getGurney(gurneyNet), getEntity(ambNet)
+    if g and amb and not Entity(g).state.loadedIn then
+        Entity(g).state:set('loadedIn', ambNet, true)
+        Entity(amb).state:set('loadedStretcher', gurneyNet, true)
     end
 end)
 
@@ -402,7 +440,7 @@ RegisterNetEvent('blaze_stretcher:server:unload', function(ambNet)
     gst:set('transferred', nil, true)
 
     setDoors(amb, ambData(amb), true)
-    TriggerClientEvent('blaze_stretcher:client:detach', src, gurneyNet, ambNet)
+    startMove('detach', g, gurneyNet, ambNet, src)
 
     -- Stand it back up once it's out
     if Config.Bed.height.enabled and Config.Bed.height.raiseOnUnload then
