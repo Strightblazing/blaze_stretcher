@@ -30,6 +30,21 @@ local function getHandleType(g)
 end
 Stretcher.HandleModType = getHandleType
 
+-- Handle out <-> mod part on (modIsIn: the part being on means retracted)
+local function handleModOn(out)
+    if B.handle.modIsIn then return not out end
+    return out
+end
+
+-- Is the handle out? The saved state, or what the gurney shows if it was never changed
+function Stretcher.HandleOut(g)
+    local b = Stretcher.Bed(g)
+    if b.handle ~= nil then return b.handle end
+    local t = getHandleType(g)
+    if not t then return false end
+    return handleModOn(GetVehicleMod(g, t) == B.handle.outIndex)
+end
+
 local function setMod(g, modType, on, index)
     if not modType then return end
     SetVehicleModKit(g, 0)
@@ -58,7 +73,7 @@ local function apply(g, bed)
         setMod(g, B.backrest.modType, modOn, B.backrest.upIndex)
     end
     if B.handle.enabled and bed.handle ~= nil then
-        setMod(g, getHandleType(g), bed.handle, B.handle.outIndex)
+        setMod(g, getHandleType(g), handleModOn(bed.handle), B.handle.outIndex)
     end
 end
 
@@ -81,7 +96,7 @@ local function matches(g, bed)
     end
     if B.handle.enabled and bed.handle ~= nil then
         local t = getHandleType(g)
-        if t and (GetVehicleMod(g, t) == B.handle.outIndex) ~= bed.handle then return false end
+        if t and (GetVehicleMod(g, t) == B.handle.outIndex) ~= handleModOn(bed.handle) then return false end
     end
     return true
 end

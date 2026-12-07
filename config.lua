@@ -65,7 +65,9 @@ Config.Bed = {
     backrest = { enabled = true, modType = 32, upIndex = 0, modIsFlat = true },
 
     -- Push handle: ONX mod part onx_gurney_handle1. 'auto' finds its mod type.
-    handle = { enabled = true, modType = 'auto', outIndex = 0 },
+    -- modIsIn = true: the part being ON means the handle is retracted (tested 2026-12-07).
+    -- Flip it if Extend and Retract handle are swapped.
+    handle = { enabled = true, modType = 'auto', outIndex = 0, modIsIn = true },
 
     -- Lying pose played on the patient (ONX's seat pose only sits upright).
     -- Tried in order: the first one that exists is used. clip = nil means the

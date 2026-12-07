@@ -174,7 +174,7 @@ exports.ox_target:addModel(Config.GurneyModel, {
         label = Text.handle_out,
         distance = dist,
         canInteract = function(entity)
-            return Config.Bed.handle.enabled and medic() and not Stretcher.Bed(entity).handle
+            return Config.Bed.handle.enabled and medic() and not Stretcher.HandleOut(entity)
                 and Stretcher.HandleModType(entity) ~= nil
         end,
         onSelect = function(data) Stretcher.SetBed(data.entity, 'handle', true) end,
@@ -185,7 +185,8 @@ exports.ox_target:addModel(Config.GurneyModel, {
         label = Text.handle_in,
         distance = dist,
         canInteract = function(entity)
-            return Config.Bed.handle.enabled and medic() and Stretcher.Bed(entity).handle == true
+            return Config.Bed.handle.enabled and medic() and Stretcher.HandleOut(entity)
+                and Stretcher.HandleModType(entity) ~= nil
         end,
         onSelect = function(data) Stretcher.SetBed(data.entity, 'handle', false) end,
     },
