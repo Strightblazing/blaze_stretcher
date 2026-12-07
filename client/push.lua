@@ -61,10 +61,29 @@ function Stretcher.StartPush(gurney)
 
             for i = 1, #BLOCKED do DisableControlAction(0, BLOCKED[i], true) end
             if not Config.Attach.allowSprint then DisableControlAction(0, 21, true) end
+
+            -- F always lets go, read straight from the control (doesn't depend on a key mapping)
+            if IsDisabledControlJustPressed(0, 23) then
+                Stretcher.StopPush()
+                break
+            end
             Wait(0)
         end
     end)
 end
+
+RegisterCommand('stretcherrelease', function()
+    if Stretcher.pushing then return Stretcher.StopPush() end
+    -- Fallback: something is still attached to us or we're stuck in the push anim
+    local ped = PlayerPedId()
+    local g = Stretcher.ClosestGurney(GetEntityCoords(ped), 5.0, function(v) return IsEntityAttachedToEntity(v, ped) end)
+    if g and Stretcher.TakeControl(g) then
+        DetachEntity(g, true, true)
+        SetVehicleOnGroundProperly(g)
+        TriggerServerEvent('blaze_stretcher:server:setPusher', VehToNet(g), false)
+    end
+    StopAnimTask(ped, anim.dict, anim.clip, 2.0)
+end, false)
 
 lib.addKeybind({
     name = 'blaze_stretcher_release',
