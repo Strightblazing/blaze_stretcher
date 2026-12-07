@@ -37,7 +37,7 @@ Run `/stretcherpos` again on the same model to adjust it. It starts from the sav
 
 While pushing, press **F** (or X, or `/stretcherrelease`) to let go.
 
-**Patients on the stretcher** can use ↑/↓ for the backrest, PgUp/PgDn for the gurney height, L to sit up or lie down, and F to get off. Changes sync to everyone nearby.
+**Patients on the stretcher** get off with F. Only medics control the bed (set `Config.Bed.patientKeys = true` to give patients ↑/↓ backrest, PgUp/PgDn height and L sit/lie).
 
 Commands: `/stretcher` spawns one in front of you, and `/delstretcher` removes the closest empty one.
 

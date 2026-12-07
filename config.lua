@@ -79,8 +79,9 @@ Config.Bed = {
 
     placedLieDown = true, -- patients placed by a medic lie down (false = sit upright)
 
-    -- Keys for the patient while on the stretcher
-    patientKeys = true,
+    -- Bed keys for the patient (backrest, height, sit/lie). Off: only medics control
+    -- the stretcher. Patients can always get off with F (Config.PatientCanLeave).
+    patientKeys = false,
     keys = {
         backrestUp = 172,   -- up arrow
         backrestDown = 173, -- down arrow
