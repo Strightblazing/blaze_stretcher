@@ -127,6 +127,9 @@ Config.Medical = {
         { 'dead', 'dead_d' },
         { 'combat@damage@writhe', 'writhe_loop' },
         { 'combat@damage@rb_writhe', 'rb_writhe_loop' },
+        -- Blaze Medical's "passed out in a vehicle" slump (and other crash-victim poses)
+        { 'random@crash_rescue@car_death@std_car', 'loop' },
+        { 'random@crash_rescue@car_death@low_car', 'loop' },
     },
 }
 
