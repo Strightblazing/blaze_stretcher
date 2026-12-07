@@ -1,10 +1,19 @@
 local anim = Config.Attach.anim
 local BLOCKED = { 22, 23, 24, 25, 37, 44, 140, 141, 142, 257, 263 }
 
+-- Side help box for the medic. hint(text) shows it, hint(false) hides it.
+local hintShown = false
+local function hint(text)
+    if text == hintShown then return end
+    hintShown = text
+    if text then lib.showTextUI(text, { position = 'left-center', icon = 'hand' }) else lib.hideTextUI() end
+end
+
 function Stretcher.StopPush()
     local g = Stretcher.pushing
     if not g then return end
     Stretcher.pushing = nil
+    hint(false)
     Dbg('push stop: gurney %s, have control %s', tostring(g), tostring(DoesEntityExist(g) and NetworkHasControlOfEntity(g)))
 
     if DoesEntityExist(g) then
@@ -41,6 +50,7 @@ function Stretcher.StartPush(gurney)
         o.x, o.y, o.z, r.x, r.y, r.z, false, false, false, false, 2, true)
 
     Stretcher.pushing = gurney
+    hint(Text.push_hint)
     Dbg('push start: gurney %s, attached to me %s', VehToNet(gurney), tostring(IsEntityAttachedToEntity(gurney, cache.ped)))
     TriggerServerEvent('blaze_stretcher:server:setPusher', VehToNet(gurney), true)
 
@@ -105,6 +115,7 @@ CreateThread(function()
 
         if veh and Stretcher.IsGurney(veh) and cache.seat == Config.ControlSeat then
             sleep = 250
+            hint(Text.drive_hint)
             if not Bridge.IsMedic() then
                 TaskLeaveVehicle(cache.ped, veh, 16)
                 if GetGameTimer() - warned > 3000 then
@@ -118,7 +129,10 @@ CreateThread(function()
                     TriggerServerEvent('blaze_stretcher:server:setPusher', VehToNet(veh), true)
                 end
             end
-        elseif driving then
+        else
+            if hintShown == Text.drive_hint then hint(false) end -- leave the push hint alone
+        end
+        if driving and not (veh and Stretcher.IsGurney(veh) and cache.seat == Config.ControlSeat) then
             if DoesEntityExist(driving) then
                 TriggerServerEvent('blaze_stretcher:server:setPusher', VehToNet(driving), false)
             end
@@ -127,4 +141,8 @@ CreateThread(function()
 
         Wait(sleep)
     end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res == GetCurrentResourceName() and hintShown then lib.hideTextUI() end
 end)
