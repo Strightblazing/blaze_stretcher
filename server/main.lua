@@ -234,6 +234,12 @@ RegisterNetEvent('blaze_stretcher:server:place', function(target, gurneyNet)
     end
 
     TriggerClientEvent('blaze_stretcher:client:enterGurney', target, gurneyNet)
+    Entity(g).state:set('stretcherBed', (function()
+        local bed = {}
+        for k, v in pairs(Entity(g).state.stretcherBed or {}) do bed[k] = v end
+        bed.lie = Config.Bed.placedLieDown and true or false
+        return bed
+    end)(), true)
     Notify(src, Text.placed, 'success')
     touch(gurneyNet)
 end)
@@ -281,6 +287,41 @@ RegisterNetEvent('blaze_stretcher:server:patientState', function(gurneyNet, on)
     elseif st.patient == src then
         st:set('patient', nil, true)
     end
+    touch(gurneyNet)
+end)
+
+---------------------------------------------------------------------
+-- Bed controls (height, backrest, handle, patient pose)
+---------------------------------------------------------------------
+local BED_KEYS = { high = true, backrest = true, handle = true, lie = true }
+local bedCooldown = {}
+
+local function setBed(g, key, value)
+    local st = Entity(g).state
+    local bed = {}
+    for k, v in pairs(st.stretcherBed or {}) do bed[k] = v end
+    bed[key] = value
+    st:set('stretcherBed', bed, true)
+end
+
+RegisterNetEvent('blaze_stretcher:server:setBed', function(gurneyNet, key, value)
+    local src = source
+    if not BED_KEYS[key] or type(value) ~= 'boolean' then return end
+    local g = getGurney(gurneyNet)
+    if not g then return end
+    local st = Entity(g).state
+
+    local onIt = st.patient == src or GetPedInVehicleSeat(g, Config.PatientSeat) == GetPlayerPed(src)
+    local medic = Bridge.IsMedic(src) and distTo(src, g) <= 5.0
+    if not onIt and not medic then return end
+    if key == 'handle' and not medic then return end
+    if key == 'high' and st.loadedIn then return end -- would clip through the ambulance
+
+    local now = GetGameTimer()
+    if (bedCooldown[gurneyNet] or 0) > now then return end
+    bedCooldown[gurneyNet] = now + math.max(0, (Config.Bed.cooldown or 800) - 150)
+
+    setBed(g, key, value)
     touch(gurneyNet)
 end)
 

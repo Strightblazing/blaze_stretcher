@@ -25,6 +25,24 @@ exports.ox_target:addGlobalPlayer({
     },
 })
 
+local function canSelfBoard(entity)
+    return Config.AllowSelfBoard and not Stretcher.editing and not Stretcher.pushing
+        and not LocalPlayer.state.onStretcher
+        and not Stretcher.IsLoaded(entity)
+        and not Stretcher.HasPatient(entity)
+end
+
+-- Get on yourself, then tell the server whether you're lying or sitting
+local function selfBoard(g, lie)
+    SetPedIntoVehicle(PlayerPedId(), g, Config.PatientSeat)
+    CreateThread(function()
+        Wait(700) -- give the seat time to sync so the server sees us on it
+        if GetVehiclePedIsIn(PlayerPedId(), false) == g then
+            TriggerServerEvent('blaze_stretcher:server:setBed', VehToNet(g), 'lie', lie)
+        end
+    end)
+end
+
 -- The gurney itself
 exports.ox_target:addModel(Config.GurneyModel, {
     {
@@ -60,17 +78,116 @@ exports.ox_target:addModel(Config.GurneyModel, {
         end,
     },
     {
-        name = 'blaze_stretcher_lieon',
+        name = 'blaze_stretcher_load_here',
+        icon = 'fas fa-truck-medical',
+        label = Text.load,
+        distance = dist,
+        canInteract = function(entity)
+            return medic() and not Stretcher.IsLoaded(entity) and Stretcher.AmbulanceFor(entity) ~= nil
+        end,
+        onSelect = function(data)
+            local amb = Stretcher.AmbulanceFor(data.entity)
+            if not amb then return Notify(Text.no_ambulance, 'error') end
+            if Stretcher.pushing == data.entity then Stretcher.StopPush() end
+            TriggerServerEvent('blaze_stretcher:server:load', VehToNet(data.entity), VehToNet(amb))
+        end,
+    },
+    {
+        name = 'blaze_stretcher_sit_on',
+        icon = 'fas fa-chair',
+        label = Text.sit_on,
+        distance = dist,
+        canInteract = function(entity) return canSelfBoard(entity) end,
+        onSelect = function(data) selfBoard(data.entity, false) end,
+    },
+    {
+        name = 'blaze_stretcher_lie_on',
         icon = 'fas fa-bed',
         label = Text.lie_on,
         distance = dist,
+        canInteract = function(entity) return canSelfBoard(entity) end,
+        onSelect = function(data) selfBoard(data.entity, true) end,
+    },
+    {
+        name = 'blaze_stretcher_patient_lie',
+        icon = 'fas fa-bed',
+        label = Text.patient_lie,
+        distance = dist,
         canInteract = function(entity)
-            return Config.AllowSelfBoard and not Stretcher.editing and not Stretcher.pushing
-                and not LocalPlayer.state.onStretcher
-                and not Stretcher.IsLoaded(entity)
-                and not Stretcher.HasPatient(entity)
+            return medic() and not IsVehicleSeatFree(entity, Config.PatientSeat) and not Stretcher.Bed(entity).lie
         end,
-        onSelect = function(data) SetPedIntoVehicle(cache.ped, data.entity, Config.PatientSeat) end,
+        onSelect = function(data) Stretcher.SetBed(data.entity, 'lie', true) end,
+    },
+    {
+        name = 'blaze_stretcher_patient_sit',
+        icon = 'fas fa-chair',
+        label = Text.patient_sit,
+        distance = dist,
+        canInteract = function(entity)
+            return medic() and not IsVehicleSeatFree(entity, Config.PatientSeat) and Stretcher.Bed(entity).lie == true
+        end,
+        onSelect = function(data) Stretcher.SetBed(data.entity, 'lie', false) end,
+    },
+    {
+        name = 'blaze_stretcher_raise',
+        icon = 'fas fa-arrow-up',
+        label = Text.bed_raise,
+        distance = dist,
+        canInteract = function(entity)
+            return Config.Bed.height.enabled and medic() and not Stretcher.IsLoaded(entity) and not Stretcher.IsHigh(entity)
+        end,
+        onSelect = function(data) Stretcher.SetBed(data.entity, 'high', true) end,
+    },
+    {
+        name = 'blaze_stretcher_lower',
+        icon = 'fas fa-arrow-down',
+        label = Text.bed_lower,
+        distance = dist,
+        canInteract = function(entity)
+            return Config.Bed.height.enabled and medic() and not Stretcher.IsLoaded(entity) and Stretcher.IsHigh(entity)
+        end,
+        onSelect = function(data) Stretcher.SetBed(data.entity, 'high', false) end,
+    },
+    {
+        name = 'blaze_stretcher_back_up',
+        icon = 'fas fa-couch',
+        label = Text.back_up,
+        distance = dist,
+        canInteract = function(entity)
+            return Config.Bed.backrest.enabled and medic() and not Stretcher.Bed(entity).backrest
+        end,
+        onSelect = function(data) Stretcher.SetBed(data.entity, 'backrest', true) end,
+    },
+    {
+        name = 'blaze_stretcher_back_down',
+        icon = 'fas fa-bed',
+        label = Text.back_down,
+        distance = dist,
+        canInteract = function(entity)
+            return Config.Bed.backrest.enabled and medic() and Stretcher.Bed(entity).backrest == true
+        end,
+        onSelect = function(data) Stretcher.SetBed(data.entity, 'backrest', false) end,
+    },
+    {
+        name = 'blaze_stretcher_handle_out',
+        icon = 'fas fa-grip-lines',
+        label = Text.handle_out,
+        distance = dist,
+        canInteract = function(entity)
+            return Config.Bed.handle.enabled and medic() and not Stretcher.Bed(entity).handle
+                and Stretcher.HandleModType(entity) ~= nil
+        end,
+        onSelect = function(data) Stretcher.SetBed(data.entity, 'handle', true) end,
+    },
+    {
+        name = 'blaze_stretcher_handle_in',
+        icon = 'fas fa-grip-lines',
+        label = Text.handle_in,
+        distance = dist,
+        canInteract = function(entity)
+            return Config.Bed.handle.enabled and medic() and Stretcher.Bed(entity).handle == true
+        end,
+        onSelect = function(data) Stretcher.SetBed(data.entity, 'handle', false) end,
     },
     {
         name = 'blaze_stretcher_store',

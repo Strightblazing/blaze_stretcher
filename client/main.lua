@@ -95,6 +95,19 @@ function Stretcher.LoadableGurney(amb)
     end)
 end
 
+-- An ambulance (with a saved position and nothing loaded) whose back is near this gurney
+function Stretcher.AmbulanceFor(gurney)
+    local coords = GetEntityCoords(gurney)
+    local best, bestDist = nil, Config.LoadDistance
+    for _, veh in ipairs(GetGamePool('CVehicle')) do
+        if veh ~= gurney and Stretcher.GetAmbulanceData(veh) and not Stretcher.HasLoaded(veh) then
+            local d = #(Stretcher.RearPoint(veh) - coords)
+            if d <= bestDist then best, bestDist = veh, d end
+        end
+    end
+    return best
+end
+
 function Stretcher.NearRear(veh)
     return #(GetEntityCoords(cache.ped) - Stretcher.RearPoint(veh)) <= Config.RearInteractDistance
 end

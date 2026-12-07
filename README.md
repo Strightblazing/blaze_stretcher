@@ -31,10 +31,17 @@ Run `/stretcherpos` again on the same model to adjust it. It starts from the sav
 | Target | Options |
 |---|---|
 | Back of an ambulance | **Get stretcher**, **Load stretcher**, **Unload stretcher** |
-| The gurney | **Push**, **Release**, **Take patient off**, **Lie on stretcher**, **Put stretcher away** |
+| The gurney (EMS) | **Push**, **Release**, **Load stretcher** (at the back of an ambulance), **Raise/Lower gurney**, **Raise/Lower backrest**, **Extend/Retract handle**, **Lay patient down / Sit patient up**, **Take patient off**, **Put stretcher away** |
+| The gurney (anyone) | **Sit on stretcher**, **Lie down on stretcher** |
 | A player near a free gurney | **Place on stretcher** |
 
+While pushing, press **F** (or X, or `/stretcherrelease`) to let go.
+
+**Patients on the stretcher** can use ↑/↓ for the backrest, PgUp/PgDn for the gurney height, L to sit up or lie down, and F to get off. Changes sync to everyone nearby.
+
 Commands: `/stretcher` spawns one in front of you, and `/delstretcher` removes the closest empty one.
+
+If a bed control moves the wrong part (for example, Raise and Lower are swapped), fix it in `Config.Bed`: you don't need to change any code.
 
 ## Things to test first (Monday)
 1. **`Config.PushMode`**: start with `'drive'`. You'll be using ONX's built-in control seat, so W/S walks it and hold H changes the height. If that pose looks wrong, switch to `'attach'` and tune `Config.Attach.offset`.

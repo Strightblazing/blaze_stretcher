@@ -21,6 +21,7 @@ client_scripts {
     'client/patient.lua',
     'client/ambulance.lua',
     'client/positioner.lua',
+    'client/bed.lua',
     'client/targets.lua',
     'client/debug.lua',
 }

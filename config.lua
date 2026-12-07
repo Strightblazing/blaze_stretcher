@@ -42,7 +42,49 @@ Config.Attach = {
 ---------------------------------------------------------------------
 Config.AllowConscious = true  -- medics can place players who aren't downed
 Config.PatientCanLeave = true -- conscious patients can climb off with F
-Config.AllowSelfBoard = true  -- players can lie on an empty stretcher themselves
+Config.AllowSelfBoard = true  -- players can sit or lie on an empty stretcher themselves
+
+---------------------------------------------------------------------
+-- Bed controls: height, backrest, handle and the patient's pose, for the medic
+-- (ox_target) and the patient on it (keys). Everyone nearby sees the same thing.
+-- If a test shows a part does something else, change it here.
+---------------------------------------------------------------------
+Config.Bed = {
+    -- Height uses the ONX convertible-roof animation (their "hold H").
+    -- true = roof up is the high position. Flip it if Raise and Lower are swapped.
+    height = { enabled = true, roofUpIsHigh = true },
+
+    -- Backrest: ONX mod part onx_gurney_seat1 (mod type 32 = seats).
+    backrest = { enabled = true, modType = 32, upIndex = 0 },
+
+    -- Push handle: ONX mod part onx_gurney_handle1. 'auto' finds its mod type.
+    handle = { enabled = true, modType = 'auto', outIndex = 0 },
+
+    -- Lying pose played on the patient (ONX's seat pose only sits upright).
+    -- Tried in order: the first one that exists is used. clip = nil means the
+    -- clip name is looked up from clipCandidates.
+    lying = {
+        { dict = 'veh@gurney@lower@base' },
+        { dict = 'anim@gangops@morgue@table@', clip = 'body_search' },
+    },
+    lyingBackrestUp = {
+        { dict = 'veh@gurney@raised@base' },
+    },
+    clipCandidates = { 'sit', 'idle', 'base', 'sit_idle', 'idle_a', 'lie', 'lay', 'ps_idle', 'ds_idle' },
+
+    placedLieDown = true, -- patients placed by a medic lie down (false = sit upright)
+
+    -- Keys for the patient while on the stretcher
+    patientKeys = true,
+    keys = {
+        backrestUp = 172,   -- up arrow
+        backrestDown = 173, -- down arrow
+        heightUp = 10,      -- page up
+        heightDown = 11,    -- page down
+        togglePose = 182,   -- L: sit upright / lie down
+    },
+    cooldown = 800, -- ms between changes
+}
 
 ---------------------------------------------------------------------
 -- Medical script compatibility (works with any medical script)
@@ -147,10 +189,22 @@ Config.Text = {
     push = 'Push stretcher',
     release = 'Release stretcher',
     store = 'Put stretcher away',
-    lie_on = 'Lie on stretcher',
+    lie_on = 'Lie down on stretcher',
+    sit_on = 'Sit on stretcher',
+    patient_lie = 'Lay patient down',
+    patient_sit = 'Sit patient up',
+    get_off = 'Get off stretcher',
+    handle_out = 'Extend handle',
+    handle_in = 'Retract handle',
     load = 'Load stretcher',
     unload = 'Unload stretcher',
     get = 'Get stretcher',
+    bed_raise = 'Raise gurney',
+    bed_lower = 'Lower gurney',
+    back_up = 'Raise backrest',
+    back_down = 'Lower backrest',
+    patient_keys = '[↑/↓] Backrest  \n[PgUp/PgDn] Gurney height  \n[L] Sit up / lie down  \n[F] Get off',
+    no_ambulance = 'Push it to the back of an ambulance first.',
 
     not_medic = 'Only EMS can use stretchers.',
     no_gurney = 'No free stretcher nearby.',
