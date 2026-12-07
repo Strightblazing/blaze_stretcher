@@ -6,6 +6,7 @@ Config.Framework = 'auto'
 -- Jobs allowed to use stretchers: [job name] = minimum grade
 Config.Jobs = {
     ambulance = 0,
+    firefighter = 0,
 }
 Config.RequireOnDuty = true
 
