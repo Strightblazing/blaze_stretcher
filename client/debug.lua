@@ -49,6 +49,8 @@ end, false)
 --   /stretchertest mod 32 0      set mod type 32 to option 0 (-1 removes it)
 --   /stretchertest pose raised   play a gurney lying pose on yourself (raised | lower), optional clip name
 --   /stretchertest stop          stop the test pose
+-- Only while Config.Debug is on: it lets the player change any nearby gurney.
+if Config.Debug then
 RegisterCommand('stretchertest', function(_, args)
     local ped = PlayerPedId()
     local what = args[1]
@@ -84,3 +86,4 @@ RegisterCommand('stretchertest', function(_, args)
         Notify('Use: /stretchertest roof | mod <type> <option> | pose raised|lower [clip] | stop', 'error')
     end
 end, false)
+end

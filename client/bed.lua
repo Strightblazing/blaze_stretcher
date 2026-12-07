@@ -67,14 +67,35 @@ AddStateBagChangeHandler('stretcherBed', nil, function(bagName, _, value)
     if ent and ent ~= 0 then apply(ent, value) end
 end)
 
--- Gurneys that stream in later, or whose owner changed, get the saved state again
+-- Does the gurney already look like its saved state? (cheap native reads, no changes)
+local function matches(g, bed)
+    if B.height.enabled and bed.high ~= nil then
+        local state = GetConvertibleRoofState(g)
+        local roofUp = (bed.high == (B.height.roofUpIsHigh ~= false))
+        if roofUp ~= (state == 0 or state == 3) then return false end
+    end
+    if B.backrest.enabled and bed.backrest ~= nil then
+        local modOn = bed.backrest
+        if B.backrest.modIsFlat then modOn = not bed.backrest end
+        if (GetVehicleMod(g, B.backrest.modType) == B.backrest.upIndex) ~= modOn then return false end
+    end
+    if B.handle.enabled and bed.handle ~= nil then
+        local t = getHandleType(g)
+        if t and (GetVehicleMod(g, t) == B.handle.outIndex) ~= bed.handle then return false end
+    end
+    return true
+end
+
+-- Gurneys that stream in later, or whose owner changed, get the saved state again.
+-- Only touches a gurney when it doesn't already match.
 CreateThread(function()
     while true do
-        local coords = GetEntityCoords(PlayerPedId())
-        for _, veh in ipairs(GetGamePool('CVehicle')) do
-            if Stretcher.IsGurney(veh) and #(GetEntityCoords(veh) - coords) < 60.0 then
+        local gurneys = Stretcher.NearbyGurneys()
+        for i = 1, #gurneys do
+            local veh = gurneys[i]
+            if DoesEntityExist(veh) then
                 local bed = Entity(veh).state.stretcherBed
-                if bed then apply(veh, bed) end
+                if bed and not matches(veh, bed) then apply(veh, bed) end
             end
         end
         Wait(1500)
@@ -102,7 +123,7 @@ local function resolve(list)
             for _, clip in ipairs(clips) do
                 if GetAnimDuration(a.dict, clip) > 0.0 then
                     resolved[list] = { dict = a.dict, clip = clip }
-                    print(('[blaze_stretcher] lying pose: %s / %s'):format(a.dict, clip))
+                    Dbg('lying pose: %s / %s', a.dict, clip)
                     return resolved[list]
                 end
             end
@@ -146,7 +167,7 @@ function Stretcher.GetOff()
     ClearPedTasksImmediately(ped) -- warps the ped out of the seat
     local pos = GetOffsetFromEntityInWorldCoords(g, 1.2, 0.0, 0.0)
     SetEntityCoords(ped, pos.x, pos.y, pos.z, false, false, false, false)
-    print('[blaze_stretcher] patient got off')
+    Dbg('patient got off')
     -- patient.lua sees we left and tells the server
 end
 
@@ -165,7 +186,7 @@ local function run(name, source)
     local now = GetGameTimer()
     if now - (lastAction[name] or 0) < 300 then return end -- both input paths fire for one press
     lastAction[name] = now
-    print(('[blaze_stretcher] patient key: %s (%s)'):format(name, source))
+    Dbg('patient key: %s (%s)', name, source)
     if name == 'getOff' then
         if Config.PatientCanLeave then Stretcher.GetOff() end
     else
@@ -223,7 +244,7 @@ CreateThread(function()
             local alive = not IsEntityDead(ped)
             if not active then
                 active = true
-                print(('[blaze_stretcher] patient controls on (alive %s)'):format(tostring(alive)))
+                Dbg('patient controls on (alive %s)', tostring(alive))
             end
 
             -- Get off with F
@@ -249,11 +270,15 @@ CreateThread(function()
         else
             if active then
                 active = false
-                print('[blaze_stretcher] patient controls off')
+                Dbg('patient controls off')
             end
             if playing then stopPose(ped or PlayerPedId()) end
             hint(false)
         end
         Wait(sleep)
     end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res == GetCurrentResourceName() and hintShown then lib.hideTextUI() end
 end)

@@ -11,8 +11,15 @@ function Stretcher.IsGurney(veh)
     return veh and veh ~= 0 and DoesEntityExist(veh) and ModelKey(GetEntityModel(veh)) == GurneyKey
 end
 
+-- Local copy of the saved ambulance positions: reading GlobalState unpacks the whole
+-- table every time, and ox_target checks this every frame while aiming at a vehicle
+local positions = GlobalState.stretcherPositions or {}
+AddStateBagChangeHandler('stretcherPositions', 'global', function(_, _, value)
+    positions = value or {}
+end)
+
 function Stretcher.GetPositions()
-    return GlobalState.stretcherPositions or {}
+    return positions
 end
 
 function Stretcher.GetAmbulanceData(veh)
@@ -46,10 +53,40 @@ function Stretcher.TakeControl(ent, timeout)
     return NetworkHasControlOfEntity(ent)
 end
 
+-- One shared scan of the vehicle pool: nearby gurneys and ambulances with a saved
+-- position. Target checks, the bed sync and lookups read these short lists instead.
+local NEARBY_RANGE = 80.0
+local nearGurneys, nearAmbulances = {}, {}
+
+function Stretcher.RefreshNearby()
+    local coords = GetEntityCoords(PlayerPedId())
+    local g, a = {}, {}
+    for _, veh in ipairs(GetGamePool('CVehicle')) do
+        if #(GetEntityCoords(veh) - coords) <= NEARBY_RANGE then
+            local key = ModelKey(GetEntityModel(veh))
+            if key == GurneyKey then
+                g[#g + 1] = veh
+            elseif positions[key] then
+                a[#a + 1] = veh
+            end
+        end
+    end
+    nearGurneys, nearAmbulances = g, a
+end
+
+function Stretcher.NearbyGurneys() return nearGurneys end
+
+CreateThread(function()
+    while true do
+        Stretcher.RefreshNearby()
+        Wait(1000)
+    end
+end)
+
 function Stretcher.ClosestGurney(coords, radius, filter)
     local best, bestDist = nil, radius
-    for _, veh in ipairs(GetGamePool('CVehicle')) do
-        if Stretcher.IsGurney(veh) then
+    for _, veh in ipairs(nearGurneys) do
+        if DoesEntityExist(veh) and Stretcher.IsGurney(veh) then
             local d = #(GetEntityCoords(veh) - coords)
             if d <= bestDist and (not filter or filter(veh)) then
                 best, bestDist = veh, d
@@ -99,8 +136,8 @@ end
 function Stretcher.AmbulanceFor(gurney)
     local coords = GetEntityCoords(gurney)
     local best, bestDist = nil, Config.LoadDistance
-    for _, veh in ipairs(GetGamePool('CVehicle')) do
-        if veh ~= gurney and Stretcher.GetAmbulanceData(veh) and not Stretcher.HasLoaded(veh) then
+    for _, veh in ipairs(nearAmbulances) do
+        if veh ~= gurney and DoesEntityExist(veh) and Stretcher.GetAmbulanceData(veh) and not Stretcher.HasLoaded(veh) then
             local d = #(Stretcher.RearPoint(veh) - coords)
             if d <= bestDist then best, bestDist = veh, d end
         end
@@ -118,5 +155,5 @@ AddEventHandler('onResourceStop', function(res)
         DetachEntity(Stretcher.pushing, true, true)
         ClearPedTasks(cache.ped)
     end
-    lib.hideTextUI()
+    if Stretcher.editing then lib.hideTextUI() end -- only our own box (bed.lua hides the patient hint)
 end)

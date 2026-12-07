@@ -81,7 +81,7 @@ function Stretcher.Spawn(coords, heading, ambNet)
             { x = coords.x, y = coords.y, z = coords.z }, heading, ambNet)
         if not net then return Notify(err or Text.not_medic, 'error') end
         local veh = Stretcher.NetToEntity(net)
-        if veh then settle(veh) end
+        if veh then settle(veh) Stretcher.RefreshNearby() end
         return veh
     end
 
@@ -101,6 +101,7 @@ function Stretcher.Spawn(coords, heading, ambNet)
     local net = VehToNet(veh)
     SetNetworkIdCanMigrate(net, true)
     TriggerServerEvent('blaze_stretcher:server:register', net, ambNet)
+    Stretcher.RefreshNearby()
     return veh
 end
 

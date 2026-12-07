@@ -1,6 +1,9 @@
 local RES = GetCurrentResourceName()
 local positions = {}
 local stretchers = {} -- [netId] = { owner, lastActive, amb }
+local pendingMove = {} -- [gurneyNet] = { target, medic, ambNet, kind, at }
+local bedCooldown = {} -- [gurneyNet] = time the next bed change is allowed
+local misses = {}      -- [gurneyNet] = self-heal misses in a row
 
 -- Debug line to the server console and to these players' F8
 local function DbgTo(players, fmt, ...)
@@ -122,6 +125,7 @@ local function removeGurney(netId, g)
     end
     if info then clearAmbRef(info.amb, 'stretcherNet', netId) end
     stretchers[netId] = nil
+    pendingMove[netId], bedCooldown[netId], misses[netId] = nil, nil, nil
 end
 
 local function registerGurney(netId, ent, owner, ambNet)
@@ -308,7 +312,6 @@ end)
 -- Bed controls (height, backrest, handle, patient pose)
 ---------------------------------------------------------------------
 local BED_KEYS = { high = true, backrest = true, handle = true, lie = true }
-local bedCooldown = {}
 
 local function setBed(g, key, value)
     local st = Entity(g).state
@@ -345,8 +348,6 @@ end)
 ---------------------------------------------------------------------
 -- Only the player whose game owns the gurney can move it, and GTA won't hand over
 -- control of a vehicle another player sits in (the patient). So the owner does it.
-local pendingMove = {} -- [gurneyNet] = { target, medic, ambNet, kind }
-
 local function moverFor(g, fallback)
     local owner = NetworkGetEntityOwner(g)
     if owner and owner > 0 and GetPlayerName(owner) then return owner end
@@ -358,7 +359,7 @@ local function startMove(kind, g, gurneyNet, ambNet, medic)
     DbgTo({ medic, target }, '%s: gurney %s amb %s | asked by %s, owner %s -> sent to %s | patient %s, pusher %s, attached %s',
         kind, gurneyNet, ambNet, medic, NetworkGetEntityOwner(g), target, tostring(Entity(g).state.patient),
         tostring(Entity(g).state.pusher), tostring(GetEntityAttachedTo and GetEntityAttachedTo(g) or '?'))
-    pendingMove[gurneyNet] = { target = target, medic = medic, ambNet = ambNet, kind = kind }
+    pendingMove[gurneyNet] = { target = target, medic = medic, ambNet = ambNet, kind = kind, at = GetGameTimer() }
     TriggerClientEvent('blaze_stretcher:client:' .. kind, target, gurneyNet, ambNet)
 end
 
@@ -412,12 +413,8 @@ RegisterNetEvent('blaze_stretcher:server:load', function(gurneyNet, ambNet)
     touch(gurneyNet)
 end)
 
-RegisterNetEvent('blaze_stretcher:server:attachFailed', function(gurneyNet, ambNet)
-    local p = pendingMove[gurneyNet]
-    if not p or p.target ~= source or p.kind ~= 'attach' then return end
-    pendingMove[gurneyNet] = nil
-    DbgTo({ p.medic, source }, 'attach FAILED on %s (gurney %s): state rolled back', source, gurneyNet)
-    Notify(p.medic, Text.control_failed, 'error')
+-- The load didn't happen: it isn't in the ambulance, so clear the loaded state
+local function rollbackAttach(gurneyNet, ambNet)
     local g, amb = getGurney(gurneyNet), getEntity(ambNet)
     if g and Entity(g).state.loadedIn == ambNet then
         Entity(g).state:set('loadedIn', nil, true)
@@ -426,19 +423,70 @@ RegisterNetEvent('blaze_stretcher:server:attachFailed', function(gurneyNet, ambN
     if amb and Entity(amb).state.loadedStretcher == gurneyNet then
         Entity(amb).state:set('loadedStretcher', nil, true)
     end
+end
+
+-- The unload didn't happen: it's still inside, so put the loaded state back
+local function rollbackDetach(gurneyNet, ambNet)
+    local g, amb = getGurney(gurneyNet), getEntity(ambNet)
+    if g and amb and not Entity(g).state.loadedIn then
+        Entity(g).state:set('loadedIn', ambNet, true)
+        Entity(amb).state:set('loadedStretcher', gurneyNet, true)
+    end
+end
+
+RegisterNetEvent('blaze_stretcher:server:attachFailed', function(gurneyNet, ambNet)
+    local p = pendingMove[gurneyNet]
+    if not p or p.target ~= source or p.kind ~= 'attach' then return end
+    pendingMove[gurneyNet] = nil
+    DbgTo({ p.medic, source }, 'attach FAILED on %s (gurney %s): state rolled back', source, gurneyNet)
+    Notify(p.medic, Text.control_failed, 'error')
+    rollbackAttach(gurneyNet, p.ambNet)
 end)
 
--- The owner couldn't move it out: it's still inside, so put the loaded state back
 RegisterNetEvent('blaze_stretcher:server:detachFailed', function(gurneyNet, ambNet)
     local p = pendingMove[gurneyNet]
     if not p or p.target ~= source or p.kind ~= 'detach' then return end
     pendingMove[gurneyNet] = nil
     DbgTo({ p.medic, source }, 'detach FAILED on %s (gurney %s): marked loaded again', source, gurneyNet)
     Notify(p.medic, Text.control_failed, 'error')
-    local g, amb = getGurney(gurneyNet), getEntity(ambNet)
-    if g and amb and not Entity(g).state.loadedIn then
-        Entity(g).state:set('loadedIn', ambNet, true)
-        Entity(amb).state:set('loadedStretcher', gurneyNet, true)
+    rollbackDetach(gurneyNet, p.ambNet)
+end)
+
+-- A move nobody answered (the mover left, or the message was lost): look at where the
+-- gurney really is. Attached to the ambulance = loaded; anything else = not loaded.
+local function settleMove(gurneyNet, why)
+    local p = pendingMove[gurneyNet]
+    if not p then return end
+    pendingMove[gurneyNet] = nil
+    local g, amb = getGurney(gurneyNet), getEntity(p.ambNet)
+    local inside = g and amb and GetEntityAttachedTo and GetEntityAttachedTo(g) == amb
+    if p.kind == 'attach' then
+        if inside then
+            Notify(p.medic, Text.loaded, 'success')
+        else
+            rollbackAttach(gurneyNet, p.ambNet)
+            Notify(p.medic, Text.control_failed, 'error')
+        end
+    else
+        if inside then
+            rollbackDetach(gurneyNet, p.ambNet)
+            Notify(p.medic, Text.control_failed, 'error')
+        else
+            Notify(p.medic, Text.unloaded, 'success')
+        end
+    end
+    DbgTo({ p.medic }, '%s by %s not confirmed (%s): gurney %s inside amb %s -> %s', p.kind, p.target, why,
+        gurneyNet, tostring(inside), (p.kind == 'attach') == (inside and true or false) and 'kept' or 'rolled back')
+end
+
+CreateThread(function()
+    local limit = 5000 + (Config.LoadDelay or 600)
+    while true do
+        Wait(1000)
+        local now = GetGameTimer()
+        for gurneyNet, p in pairs(pendingMove) do
+            if now - p.at > limit then settleMove(gurneyNet, 'timed out') end
+        end
     end
 end)
 
@@ -556,7 +604,11 @@ end
 ---------------------------------------------------------------------
 AddEventHandler('playerDropped', function()
     local src = source
-    for netId in pairs(stretchers) do
+    for gurneyNet, p in pairs(pendingMove) do
+        if p.target == src then settleMove(gurneyNet, 'mover left') end
+    end
+    for netId, info in pairs(stretchers) do
+        if info.owner == src then info.owner = nil end -- a new player could get this id
         local g = getGurney(netId)
         if g then
             local st = Entity(g).state
@@ -570,7 +622,6 @@ end)
 -- without telling us, or a "got off" message may be lost. Every few seconds, check that the
 -- patient each stretcher has on record is really on it (seated, lying on top, or riding in the
 -- ambulance seat). Two misses in a row clear it, so a seat warp in progress isn't cut short.
-local misses = {}
 CreateThread(function()
     while true do
         Wait(3000)
