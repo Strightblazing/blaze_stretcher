@@ -22,6 +22,7 @@ client_scripts {
     'client/ambulance.lua',
     'client/positioner.lua',
     'client/targets.lua',
+    'client/debug.lua',
 }
 
 server_scripts {

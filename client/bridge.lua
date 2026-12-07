@@ -40,6 +40,8 @@ RegisterNetEvent('QBCore:Client:SetDuty', function(duty) if job then job.onduty 
 RegisterNetEvent('esx:playerLoaded', function(xPlayer) if xPlayer then job = xPlayer.job end end)
 RegisterNetEvent('esx:setJob', function(j) job = j end)
 
+function Bridge.GetJob() return job end
+
 function Bridge.IsMedic()
     if fw == 'standalone' then return true end
     if not job then return false end
