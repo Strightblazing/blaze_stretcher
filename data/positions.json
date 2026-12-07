@@ -1,21 +1,40 @@
 {
-    "2921305241": {
-        "label": "Yosemite XL Ambulance",
-        "patientSeat": false,
+    "2556388651": {
         "rotation": {
             "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
+            "z": 0.0,
+            "y": 0.0
         },
+        "label": "Bison XL Ambulance",
         "doors": [
             2,
             3
         ],
+        "unloadDistance": 2,
+        "patientSeat": false,
+        "offset": {
+            "x": 0.01999999955296,
+            "z": 0.769999563694,
+            "y": -2.51999855041503
+        }
+    },
+    "2921305241": {
+        "rotation": {
+            "x": 0.0,
+            "z": 0.0,
+            "y": 0.0
+        },
+        "label": "Yosemite XL Ambulance",
+        "patientSeat": false,
+        "unloadDistance": 2,
         "offset": {
             "x": 0.0,
-            "y": -3.23999786376953,
-            "z": 0.72999960184097
+            "z": 0.72999960184097,
+            "y": -3.23999786376953
         },
-        "unloadDistance": 2
+        "doors": [
+            2,
+            3
+        ]
     }
 }
