@@ -566,6 +566,43 @@ AddEventHandler('playerDropped', function()
     end
 end)
 
+-- Self-heal: any medical script (Wasabi, Blaze Medical, qb, ...) may pull a patient off or out
+-- without telling us, or a "got off" message may be lost. Every few seconds, check that the
+-- patient each stretcher has on record is really on it (seated, lying on top, or riding in the
+-- ambulance seat). Two misses in a row clear it, so a seat warp in progress isn't cut short.
+local misses = {}
+CreateThread(function()
+    while true do
+        Wait(3000)
+        for netId in pairs(stretchers) do
+            local g = getGurney(netId)
+            local st = g and Entity(g).state
+            local p = st and st.patient
+            if p then
+                local ped = GetPlayerName(p) and GetPlayerPed(p) or 0
+                local onIt = ped ~= 0 and (
+                    GetPedInVehicleSeat(g, Config.PatientSeat) == ped
+                    or GetEntityAttachedTo(ped) == g
+                    or (st.transferred == p and st.loadedIn and GetVehiclePedIsIn(ped, false) == getEntity(st.loadedIn)))
+                if onIt then
+                    misses[netId] = nil
+                else
+                    misses[netId] = (misses[netId] or 0) + 1
+                    if misses[netId] >= 2 then
+                        misses[netId] = nil
+                        st:set('patient', nil, true)
+                        if st.transferred == p then st:set('transferred', nil, true) end
+                        if GetPlayerName(p) then Player(p).state:set('onStretcher', false, true) end
+                        Dbg('self-heal: patient %s is no longer on gurney %s, cleared', p, netId)
+                    end
+                end
+            else
+                misses[netId] = nil
+            end
+        end
+    end
+end)
+
 local function playerNear(ent, radius)
     local coords = GetEntityCoords(ent)
     for _, id in ipairs(GetPlayers()) do

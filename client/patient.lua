@@ -88,8 +88,14 @@ RegisterNetEvent('blaze_stretcher:client:leaveGurney', function()
     if from and DoesEntityExist(from) and IsEntityAttachedToEntity(ped, from) then
         DetachEntity(ped, true, false)
     elseif from and GetVehiclePedIsIn(ped, false) == from then
-        warpOut(ped)
+        if Stretcher.IsGurney(from) then
+            -- ONX's exit point is broken and the lying pose blocks GTA's exit: warp out at once
+            ClearPedTasksImmediately(ped)
+        else
+            warpOut(ped) -- riding in a real ambulance seat
+        end
     end
+    Dbg('patient: taken off by a medic (seated %s)', tostring(GetVehiclePedIsIn(ped, false) ~= 0))
 
     if from and DoesEntityExist(from) then
         local pos = GetOffsetFromEntityInWorldCoords(from, 1.2, 0.0, 0.0)
