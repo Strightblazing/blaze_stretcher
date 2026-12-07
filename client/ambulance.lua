@@ -13,9 +13,14 @@ AddStateBagChangeHandler('stretcherDoors', nil, function(bagName, _, value)
     end
 end)
 
+RegisterNetEvent('blaze_stretcher:client:debug', function(msg) print(msg) end)
+
 RegisterNetEvent('blaze_stretcher:client:attach', function(gurneyNet, ambNet)
     local g, amb = Stretcher.NetToEntity(gurneyNet), Stretcher.NetToEntity(ambNet)
     local data = amb and Stretcher.GetAmbulanceData(amb)
+    Dbg('attach received: gurney %s (%s) amb %s (%s) data %s, have control %s, pushing it %s',
+        gurneyNet, tostring(g), ambNet, tostring(amb), tostring(data ~= nil),
+        tostring(g and NetworkHasControlOfEntity(g)), tostring(g ~= nil and Stretcher.pushing == g))
     if not g or not amb or not data then
         return TriggerServerEvent('blaze_stretcher:server:attachFailed', gurneyNet, ambNet)
     end
@@ -24,17 +29,21 @@ RegisterNetEvent('blaze_stretcher:client:attach', function(gurneyNet, ambNet)
     Wait(Config.LoadDelay)
 
     if not Stretcher.TakeControl(g) then
+        Dbg('attach: could not take control of gurney %s', gurneyNet)
         return TriggerServerEvent('blaze_stretcher:server:attachFailed', gurneyNet, ambNet)
     end
 
     local o, r = data.offset, data.rotation
     AttachEntityToEntity(g, amb, 0, o.x + 0.0, o.y + 0.0, o.z + 0.0, r.x + 0.0, r.y + 0.0, r.z + 0.0,
         false, false, false, false, 2, true)
+    Dbg('attach: attached to amb %s -> %s', ambNet, tostring(IsEntityAttachedToEntity(g, amb)))
     TriggerServerEvent('blaze_stretcher:server:moveDone', gurneyNet, 'attach')
 end)
 
 RegisterNetEvent('blaze_stretcher:client:detach', function(gurneyNet, ambNet)
     local g, amb = Stretcher.NetToEntity(gurneyNet), Stretcher.NetToEntity(ambNet)
+    Dbg('detach received: gurney %s (%s) amb %s (%s), have control %s',
+        gurneyNet, tostring(g), ambNet, tostring(amb), tostring(g and NetworkHasControlOfEntity(g)))
     if not g or not amb then
         return TriggerServerEvent('blaze_stretcher:server:detachFailed', gurneyNet, ambNet)
     end
@@ -42,10 +51,12 @@ RegisterNetEvent('blaze_stretcher:client:detach', function(gurneyNet, ambNet)
 
     Wait(Config.LoadDelay)
     if not Stretcher.TakeControl(g) then
+        Dbg('detach: could not take control of gurney %s', gurneyNet)
         return TriggerServerEvent('blaze_stretcher:server:detachFailed', gurneyNet, ambNet)
     end
 
     DetachEntity(g, true, true)
+    Dbg('detach: still attached after detach %s', tostring(IsEntityAttached(g)))
     local pos = Stretcher.RearPoint(amb, data.unloadDistance or Config.DefaultAmbulance.unloadDistance)
     SetEntityCoords(g, pos.x, pos.y, pos.z, false, false, false, false)
     SetEntityHeading(g, GetEntityHeading(amb) + (data.unloadHeading or 0.0))

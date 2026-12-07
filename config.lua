@@ -3,6 +3,9 @@ Config = {}
 -- 'auto' | 'qbx' | 'qb' | 'esx' | 'standalone' (standalone = everyone counts as EMS)
 Config.Framework = 'auto'
 
+-- Logs every load/unload/push/patient step to F8 and the server console. Turn off when done testing.
+Config.Debug = true
+
 -- Jobs allowed to use stretchers: [job name] = minimum grade
 Config.Jobs = {
     ambulance = 0,

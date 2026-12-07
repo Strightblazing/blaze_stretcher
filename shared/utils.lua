@@ -9,3 +9,13 @@ function ModelKey(hash)
 end
 
 GurneyKey = ModelKey(Config.GurneyModel)
+
+-- Debug log (Config.Debug). Prints in F8 / the server console. On the server, Dbg also
+-- sends the line to the players involved so it lands in their FiveM log too.
+function Dbg(fmt, ...)
+    if not Config.Debug then return end
+    local ok, msg = pcall(string.format, fmt, ...)
+    msg = '[blaze_stretcher:debug] ' .. (ok and msg or tostring(fmt))
+    print(msg)
+    return msg
+end

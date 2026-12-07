@@ -5,6 +5,7 @@ function Stretcher.StopPush()
     local g = Stretcher.pushing
     if not g then return end
     Stretcher.pushing = nil
+    Dbg('push stop: gurney %s, have control %s', tostring(g), tostring(DoesEntityExist(g) and NetworkHasControlOfEntity(g)))
 
     if DoesEntityExist(g) then
         if IsEntityAttachedToEntity(g, cache.ped) then
@@ -40,6 +41,7 @@ function Stretcher.StartPush(gurney)
         o.x, o.y, o.z, r.x, r.y, r.z, false, false, false, false, 2, true)
 
     Stretcher.pushing = gurney
+    Dbg('push start: gurney %s, attached to me %s', VehToNet(gurney), tostring(IsEntityAttachedToEntity(gurney, cache.ped)))
     TriggerServerEvent('blaze_stretcher:server:setPusher', VehToNet(gurney), true)
 
     CreateThread(function()

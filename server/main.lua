@@ -2,6 +2,19 @@ local RES = GetCurrentResourceName()
 local positions = {}
 local stretchers = {} -- [netId] = { owner, lastActive, amb }
 
+-- Debug line to the server console and to these players' F8
+local function DbgTo(players, fmt, ...)
+    local msg = Dbg(fmt, ...)
+    if not msg then return end
+    local sent = {}
+    for _, id in pairs(players) do
+        if id and id > 0 and not sent[id] then
+            sent[id] = true
+            TriggerClientEvent('blaze_stretcher:client:debug', id, msg)
+        end
+    end
+end
+
 local function Notify(src, msg, nType)
     TriggerClientEvent('ox_lib:notify', src, { title = Text.title, description = msg, type = nType or 'inform' })
 end
@@ -280,6 +293,7 @@ RegisterNetEvent('blaze_stretcher:server:patientState', function(gurneyNet, on)
     if not g then return end
     local st = Entity(g).state
 
+    Dbg('patientState from %s: gurney %s on %s (was patient %s)', src, gurneyNet, tostring(on), tostring(st.patient))
     if on then
         if distTo(src, g) > 5.0 then return end
         if st.patient and st.patient ~= src and GetPlayerName(st.patient) then return end
@@ -322,6 +336,7 @@ RegisterNetEvent('blaze_stretcher:server:setBed', function(gurneyNet, key, value
     bedCooldown[gurneyNet] = now + math.max(0, (Config.Bed.cooldown or 800) - 150)
 
     setBed(g, key, value)
+    Dbg('setBed by %s: gurney %s %s = %s', src, gurneyNet, key, tostring(value))
     touch(gurneyNet)
 end)
 
@@ -340,18 +355,25 @@ end
 
 local function startMove(kind, g, gurneyNet, ambNet, medic)
     local target = moverFor(g, medic)
+    DbgTo({ medic, target }, '%s: gurney %s amb %s | asked by %s, owner %s -> sent to %s | patient %s, pusher %s, attached %s',
+        kind, gurneyNet, ambNet, medic, NetworkGetEntityOwner(g), target, tostring(Entity(g).state.patient),
+        tostring(Entity(g).state.pusher), tostring(GetEntityAttachedTo and GetEntityAttachedTo(g) or '?'))
     pendingMove[gurneyNet] = { target = target, medic = medic, ambNet = ambNet, kind = kind }
     TriggerClientEvent('blaze_stretcher:client:' .. kind, target, gurneyNet, ambNet)
 end
 
 RegisterNetEvent('blaze_stretcher:server:moveDone', function(gurneyNet, kind)
     local p = pendingMove[gurneyNet]
-    if not p or p.target ~= source or p.kind ~= kind then return end
+    if not p or p.target ~= source or p.kind ~= kind then
+        return Dbg('moveDone ignored: gurney %s kind %s from %s (pending %s)', gurneyNet, kind, source, p and p.target or 'none')
+    end
     pendingMove[gurneyNet] = nil
+    DbgTo({ p.medic, source }, '%s done by %s (gurney %s)', kind, source, gurneyNet)
     Notify(p.medic, kind == 'attach' and Text.loaded or Text.unloaded, 'success')
 end)
 RegisterNetEvent('blaze_stretcher:server:load', function(gurneyNet, ambNet)
     local src = source
+    DbgTo({ src }, 'load request from %s: gurney %s amb %s', src, tostring(gurneyNet), tostring(ambNet))
     if not Bridge.IsMedic(src) then return Notify(src, Text.not_medic, 'error') end
 
     local g, amb = getGurney(gurneyNet), getEntity(ambNet)
@@ -394,6 +416,7 @@ RegisterNetEvent('blaze_stretcher:server:attachFailed', function(gurneyNet, ambN
     local p = pendingMove[gurneyNet]
     if not p or p.target ~= source or p.kind ~= 'attach' then return end
     pendingMove[gurneyNet] = nil
+    DbgTo({ p.medic, source }, 'attach FAILED on %s (gurney %s): state rolled back', source, gurneyNet)
     Notify(p.medic, Text.control_failed, 'error')
     local g, amb = getGurney(gurneyNet), getEntity(ambNet)
     if g and Entity(g).state.loadedIn == ambNet then
@@ -410,6 +433,7 @@ RegisterNetEvent('blaze_stretcher:server:detachFailed', function(gurneyNet, ambN
     local p = pendingMove[gurneyNet]
     if not p or p.target ~= source or p.kind ~= 'detach' then return end
     pendingMove[gurneyNet] = nil
+    DbgTo({ p.medic, source }, 'detach FAILED on %s (gurney %s): marked loaded again', source, gurneyNet)
     Notify(p.medic, Text.control_failed, 'error')
     local g, amb = getGurney(gurneyNet), getEntity(ambNet)
     if g and amb and not Entity(g).state.loadedIn then
@@ -420,6 +444,8 @@ end)
 
 RegisterNetEvent('blaze_stretcher:server:unload', function(ambNet)
     local src = source
+    DbgTo({ src }, 'unload request from %s: amb %s (loadedStretcher %s)', src, tostring(ambNet),
+        tostring(ambNet and getEntity(ambNet) and Entity(getEntity(ambNet)).state.loadedStretcher))
     if not Bridge.IsMedic(src) then return Notify(src, Text.not_medic, 'error') end
 
     local amb = getEntity(ambNet)

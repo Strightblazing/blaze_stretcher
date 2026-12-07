@@ -4,6 +4,7 @@
 local current -- entity the player is on: the gurney, or the ambulance if moved into a seat
 local gurney  -- the gurney the player belongs to (kept while riding in an ambulance seat)
 local busy = false -- a seat warp is in progress: the sync loop must not read half-done state
+local loggedNoCollision = false -- debug: log the loaded no-collision once per ride
 local dead = Config.Medical.deadAttach
 
 local function setOnStretcher(gurneyNet, ent)
@@ -37,6 +38,8 @@ end
 -- Tell the server we're off our gurney and forget it
 local function clearPatient()
     unprotect()
+    loggedNoCollision = false
+    Dbg('patient: off the stretcher (was on gurney %s)', tostring(gurney))
     if gurney and DoesEntityExist(gurney) and Stretcher.IsGurney(gurney) then
         TriggerServerEvent('blaze_stretcher:server:patientState', VehToNet(gurney), false)
     end
@@ -140,6 +143,11 @@ CreateThread(function()
                     if loadedIn and NetworkDoesNetworkIdExist(loadedIn) then
                         local amb = NetworkGetEntityFromNetworkId(loadedIn)
                         if amb ~= 0 then
+                            if Config.Debug and not loggedNoCollision then
+                                loggedNoCollision = true
+                                Dbg('patient: loaded in amb %s, ignoring its collision (in seat %s, attached %s)',
+                                    loadedIn, tostring(GetVehiclePedIsIn(ped, false) ~= 0), tostring(IsEntityAttached(ped)))
+                            end
                             SetEntityNoCollisionEntity(ped, amb, true)
                             SetEntityNoCollisionEntity(amb, ped, true)
                         end
