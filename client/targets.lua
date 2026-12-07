@@ -1,0 +1,137 @@
+local function medic() return Bridge.IsMedic() and not Stretcher.editing end
+local dist = Config.InteractDistance
+
+-- Players: place on stretcher
+exports.ox_target:addGlobalPlayer({
+    {
+        name = 'blaze_stretcher_place',
+        icon = 'fas fa-bed-pulse',
+        label = Text.place,
+        distance = dist,
+        canInteract = function(entity)
+            if not medic() or IsPedInAnyVehicle(entity, false) then return false end
+            if not Config.AllowConscious then
+                local id = GetPlayerServerId(NetworkGetPlayerIndexFromPed(entity))
+                if not Medical.IsDowned(id) then return false end
+            end
+            return Stretcher.FreeGurneyNear(GetEntityCoords(entity)) ~= nil
+        end,
+        onSelect = function(data)
+            local g = Stretcher.FreeGurneyNear(GetEntityCoords(data.entity))
+            if not g then return Notify(Text.no_gurney, 'error') end
+            local target = GetPlayerServerId(NetworkGetPlayerIndexFromPed(data.entity))
+            TriggerServerEvent('blaze_stretcher:server:place', target, VehToNet(g))
+        end,
+    },
+})
+
+-- The gurney itself
+exports.ox_target:addModel(Config.GurneyModel, {
+    {
+        name = 'blaze_stretcher_push',
+        icon = 'fas fa-hand',
+        label = Text.push,
+        distance = dist,
+        canInteract = function(entity)
+            if not medic() or Stretcher.pushing or Stretcher.IsLoaded(entity) then return false end
+            if Config.PushMode == 'drive' then return IsVehicleSeatFree(entity, Config.ControlSeat) end
+            return not IsEntityAttached(entity)
+        end,
+        onSelect = function(data) Stretcher.StartPush(data.entity) end,
+    },
+    {
+        name = 'blaze_stretcher_release',
+        icon = 'fas fa-hand-point-down',
+        label = Text.release,
+        distance = dist,
+        canInteract = function(entity) return Stretcher.pushing == entity end,
+        onSelect = function() Stretcher.StopPush() end,
+    },
+    {
+        name = 'blaze_stretcher_remove',
+        icon = 'fas fa-person-walking-arrow-right',
+        label = Text.remove,
+        distance = dist,
+        canInteract = function(entity)
+            return medic() and not Stretcher.IsLoaded(entity) and Stretcher.HasPatient(entity)
+        end,
+        onSelect = function(data)
+            TriggerServerEvent('blaze_stretcher:server:remove', VehToNet(data.entity))
+        end,
+    },
+    {
+        name = 'blaze_stretcher_lieon',
+        icon = 'fas fa-bed',
+        label = Text.lie_on,
+        distance = dist,
+        canInteract = function(entity)
+            return Config.AllowSelfBoard and not Stretcher.editing
+                and not Stretcher.IsLoaded(entity)
+                and not Stretcher.HasPatient(entity)
+        end,
+        onSelect = function(data) SetPedIntoVehicle(cache.ped, data.entity, Config.PatientSeat) end,
+    },
+    {
+        name = 'blaze_stretcher_store',
+        icon = 'fas fa-box-archive',
+        label = Text.store,
+        distance = dist,
+        canInteract = function(entity)
+            return medic() and not Stretcher.IsLoaded(entity) and not IsEntityAttached(entity)
+                and not Stretcher.HasPatient(entity)
+                and IsVehicleSeatFree(entity, Config.ControlSeat)
+        end,
+        onSelect = function(data)
+            TriggerServerEvent('blaze_stretcher:server:store', VehToNet(data.entity))
+        end,
+    },
+})
+
+-- Ambulances (any vehicle with a saved stretcher position)
+exports.ox_target:addGlobalVehicle({
+    {
+        name = 'blaze_stretcher_load',
+        icon = 'fas fa-truck-medical',
+        label = Text.load,
+        distance = 4.0,
+        canInteract = function(entity)
+            return medic() and Stretcher.GetAmbulanceData(entity) ~= nil
+                and Stretcher.NearRear(entity)
+                and not Stretcher.HasLoaded(entity)
+                and Stretcher.LoadableGurney(entity) ~= nil
+        end,
+        onSelect = function(data)
+            local g = Stretcher.LoadableGurney(data.entity)
+            if not g then return Notify(Text.no_gurney, 'error') end
+            TriggerServerEvent('blaze_stretcher:server:load', VehToNet(g), VehToNet(data.entity))
+        end,
+    },
+    {
+        name = 'blaze_stretcher_unload',
+        icon = 'fas fa-arrow-right-from-bracket',
+        label = Text.unload,
+        distance = 4.0,
+        canInteract = function(entity)
+            return medic() and Stretcher.GetAmbulanceData(entity) ~= nil
+                and Stretcher.NearRear(entity)
+                and Entity(entity).state.loadedStretcher ~= nil
+        end,
+        onSelect = function(data)
+            TriggerServerEvent('blaze_stretcher:server:unload', VehToNet(data.entity))
+        end,
+    },
+    {
+        name = 'blaze_stretcher_get',
+        icon = 'fas fa-plus',
+        label = Text.get,
+        distance = 4.0,
+        canInteract = function(entity)
+            if not Config.SpawnFromAmbulance or not medic() then return false end
+            if not Stretcher.GetAmbulanceData(entity) or not Stretcher.NearRear(entity) then return false end
+            local st = Entity(entity).state
+            if Stretcher.HasLoaded(entity) then return false end
+            return not (st.stretcherNet and NetworkDoesNetworkIdExist(st.stretcherNet))
+        end,
+        onSelect = function(data) Stretcher.GetFromAmbulance(data.entity) end,
+    },
+})

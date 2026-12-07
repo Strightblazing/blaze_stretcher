@@ -1,0 +1,92 @@
+-- Doors are driven by a state bag so every client sees them open/close
+AddStateBagChangeHandler('stretcherDoors', nil, function(bagName, _, value)
+    if type(value) ~= 'table' then return end
+    local ent = GetEntityFromStateBagName(bagName)
+    if not ent or ent == 0 then return end
+
+    for _, door in ipairs(value.doors or {}) do
+        if value.open then
+            SetVehicleDoorOpen(ent, door, false, false)
+        else
+            SetVehicleDoorShut(ent, door, false)
+        end
+    end
+end)
+
+RegisterNetEvent('blaze_stretcher:client:attach', function(gurneyNet, ambNet)
+    local g, amb = Stretcher.NetToEntity(gurneyNet), Stretcher.NetToEntity(ambNet)
+    local data = amb and Stretcher.GetAmbulanceData(amb)
+    if not g or not amb or not data then
+        return TriggerServerEvent('blaze_stretcher:server:attachFailed', gurneyNet, ambNet)
+    end
+
+    if Stretcher.pushing == g then Stretcher.StopPush() end
+    Wait(Config.LoadDelay)
+
+    if not Stretcher.TakeControl(g) then
+        Notify(Text.control_failed, 'error')
+        return TriggerServerEvent('blaze_stretcher:server:attachFailed', gurneyNet, ambNet)
+    end
+
+    local o, r = data.offset, data.rotation
+    AttachEntityToEntity(g, amb, 0, o.x + 0.0, o.y + 0.0, o.z + 0.0, r.x + 0.0, r.y + 0.0, r.z + 0.0,
+        false, false, false, false, 2, true)
+    Notify(Text.loaded, 'success')
+end)
+
+RegisterNetEvent('blaze_stretcher:client:detach', function(gurneyNet, ambNet)
+    local g, amb = Stretcher.NetToEntity(gurneyNet), Stretcher.NetToEntity(ambNet)
+    if not g or not amb then return end
+    local data = Stretcher.GetAmbulanceData(amb) or {}
+
+    Wait(Config.LoadDelay)
+    if not Stretcher.TakeControl(g) then return Notify(Text.control_failed, 'error') end
+
+    DetachEntity(g, true, true)
+    local pos = Stretcher.RearPoint(amb, data.unloadDistance or Config.DefaultAmbulance.unloadDistance)
+    SetEntityCoords(g, pos.x, pos.y, pos.z, false, false, false, false)
+    SetEntityHeading(g, GetEntityHeading(amb) + (data.unloadHeading or 0.0))
+    SetVehicleOnGroundProperly(g)
+    Notify(Text.unloaded, 'success')
+end)
+
+function Stretcher.Spawn(coords, heading, ambNet)
+    local ok, err = lib.callback.await('blaze_stretcher:canSpawn', false, ambNet)
+    if not ok then return Notify(err or Text.not_medic, 'error') end
+
+    local model = Config.GurneyModel
+    if not IsModelInCdimage(model) then return Notify(Text.model_missing, 'error') end
+    lib.requestModel(model)
+
+    local veh = CreateVehicle(model, coords.x, coords.y, coords.z, heading, true, false)
+    SetModelAsNoLongerNeeded(model)
+    if veh == 0 then return end
+
+    SetVehicleOnGroundProperly(veh)
+    SetEntityAsMissionEntity(veh, true, true)
+    SetVehicleHasBeenOwnedByPlayer(veh, true)
+    SetVehicleDirtLevel(veh, 0.0)
+
+    local net = VehToNet(veh)
+    SetNetworkIdCanMigrate(net, true)
+    TriggerServerEvent('blaze_stretcher:server:register', net, ambNet)
+    return veh
+end
+
+function Stretcher.GetFromAmbulance(amb)
+    local data = Stretcher.GetAmbulanceData(amb)
+    if not data then return Notify(Text.no_position, 'error') end
+    local pos = Stretcher.RearPoint(amb, data.unloadDistance or Config.DefaultAmbulance.unloadDistance)
+    Stretcher.Spawn(pos, GetEntityHeading(amb) + (data.unloadHeading or 0.0), VehToNet(amb))
+end
+
+RegisterNetEvent('blaze_stretcher:client:spawnInFront', function()
+    local pos = GetOffsetFromEntityInWorldCoords(cache.ped, 0.0, 1.8, 0.0)
+    Stretcher.Spawn(pos, GetEntityHeading(cache.ped))
+end)
+
+RegisterNetEvent('blaze_stretcher:client:deleteNearest', function()
+    local g = Stretcher.ClosestGurney(GetEntityCoords(cache.ped), 5.0)
+    if not g then return Notify(Text.no_gurney, 'error') end
+    TriggerServerEvent('blaze_stretcher:server:store', VehToNet(g))
+end)
