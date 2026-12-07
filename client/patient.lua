@@ -17,8 +17,26 @@ local function isAttachedToGurney()
     return current and DoesEntityExist(current) and IsEntityAttachedToEntity(cache.ped, current)
 end
 
+-- ONX's seat lets a knock ragdoll the patient off (CanDetachViaRagdoll). Hold them on
+-- while they're on a stretcher, and put back whatever ragdoll setting they had.
+local protectedRagdoll -- nil = not protecting; otherwise the ragdoll setting to restore
+local function protect(ped)
+    if protectedRagdoll == nil then protectedRagdoll = CanPedRagdoll(ped) end
+    SetPedCanRagdoll(ped, false)
+    SetPedCanBeKnockedOffVehicle(ped, 1) -- never
+end
+
+local function unprotect()
+    if protectedRagdoll == nil then return end
+    local ped = PlayerPedId()
+    SetPedCanRagdoll(ped, protectedRagdoll)
+    SetPedCanBeKnockedOffVehicle(ped, 0) -- default
+    protectedRagdoll = nil
+end
+
 -- Tell the server we're off our gurney and forget it
 local function clearPatient()
+    unprotect()
     if gurney and DoesEntityExist(gurney) and Stretcher.IsGurney(gurney) then
         TriggerServerEvent('blaze_stretcher:server:patientState', VehToNet(gurney), false)
     end
@@ -114,6 +132,7 @@ CreateThread(function()
                 else
                     sleep = 0
                     if not Config.PatientCanLeave then DisableControlAction(0, 75, true) end
+                    protect(ped) -- bumps (pushing into an ambulance, etc.) can't knock them off
 
                     -- Loaded in an ambulance: ONX's seat keeps the patient's collision on, which
                     -- would push them out through the ambulance roof. Ignore that ambulance only.
@@ -144,6 +163,7 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     local ped = PlayerPedId()
+    unprotect()
     if isAttachedToGurney() then DetachEntity(ped, true, false) end
     if LocalPlayer.state.onStretcher then LocalPlayer.state:set('onStretcher', false, true) end
 end)
