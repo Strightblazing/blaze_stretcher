@@ -2,7 +2,7 @@
 
 Stretcher handling for the **ONX Animated Gurney Stretcher (Brute EjectoLift NX)**. It works with **any ambulance**: you set the loaded position for each model in game with `/stretcherpos`. You don't need to edit any vehicle meta, liveries or YTDs.
 
-Requires: `ox_lib`, `ox_target`, and the ONX gurney (`onx_gurney`). Frameworks: Qbox, QBCore, ESX or standalone. Works with any medical script (see below). The ONX gurney is **not included**. If you ever release this script, tell people to buy the gurney from ONX.
+Requires: `ox_lib`, `ox_target`, the ONX gurney (`onx-evp-d-gurney`) **and `onx-evp-a-shared`**, which holds the gurney's seat layout and poses. Without it the gurney has no usable seats. Frameworks: Qbox, QBCore, ESX or standalone. Works with any medical script (see below). The ONX gurney is **not included**. If you ever release this script, tell people to buy the gurney from ONX.
 
 ## Install
 1. Drop `blaze_stretcher` into your resources folder.

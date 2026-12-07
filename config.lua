@@ -86,7 +86,7 @@ Config.Medical = {
 ---------------------------------------------------------------------
 -- Distances / timing
 ---------------------------------------------------------------------
-Config.InteractDistance = 2.5     -- ox_target distance
+Config.InteractDistance = 3.0     -- ox_target distance
 Config.PlaceDistance = 4.0        -- free gurney must be this close to the patient
 Config.RearInteractDistance = 2.5 -- how close to the back bumper to load/unload
 Config.LoadDistance = 4.0         -- gurney must be this close to the back bumper to load
