@@ -213,7 +213,8 @@ Config.Text = {
     back_up = 'Raise backrest',
     back_down = 'Lower backrest',
     patient_keys = '[↑/↓] Backrest  \n[PgUp/PgDn] Gurney height  \n[L] Sit up / lie down  \n[F] Get off',
-    no_ambulance = 'Push it to the back of an ambulance first.',
+    get_off_hint = '[F] Get off stretcher',
+    no_ambulance ='Push it to the back of an ambulance first.',
 
     not_medic = 'Only EMS can use stretchers.',
     no_gurney = 'No free stretcher nearby.',

@@ -121,11 +121,12 @@ local function stopPose(ped)
     end
 end
 
+-- Side help box for the patient. hint(text) shows it, hint(false) hides it.
 local hintShown = false
-local function hint(show)
-    if show == hintShown then return end
-    hintShown = show
-    if show then lib.showTextUI(Text.patient_keys, { position = 'left-center' }) else lib.hideTextUI() end
+local function hint(text)
+    if text == hintShown then return end
+    hintShown = text
+    if text then lib.showTextUI(text, { position = 'left-center', icon = 'bed' }) else lib.hideTextUI() end
 end
 
 -- The gurney this player is on as the patient (live natives, not the cache)
@@ -233,13 +234,15 @@ CreateThread(function()
                 end
             end
 
-            -- Bed keys
+            -- Bed keys, and the side help box
             if B.patientKeys and alive then
-                hint(true)
+                hint(Text.patient_keys)
                 for name, c in pairs(k) do
                     DisableControlAction(0, c, true)
                     if IsDisabledControlJustPressed(0, c) then run(name, 'control') end
                 end
+            elseif alive and Config.PatientCanLeave then
+                hint(Text.get_off_hint)
             else
                 hint(false)
             end
