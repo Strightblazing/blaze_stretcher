@@ -2,7 +2,9 @@
 
 Stretcher handling for the **ONX Animated Gurney Stretcher (Brute EjectoLift NX)**. It works with **any ambulance**: you set the loaded position for each model in game with `/stretcherpos`. You don't need to edit any vehicle meta, liveries or YTDs.
 
-Requires: `ox_lib`, `ox_target`, the ONX gurney (`onx-evp-d-gurney`) **and `onx-evp-a-shared`**, which holds the gurney's seat layout and poses. Without it the gurney has no usable seats. Frameworks: Qbox, QBCore, ESX or standalone. Works with any medical script (see below). The ONX gurney is **not included**. If you ever release this script, tell people to buy the gurney from ONX.
+Requires: `ox_lib`, `ox_target`, the ONX gurney (`onx-evp-d-gurney`) **and `onx-evp-a-shared`**, which holds the gurney's seat layout and poses. Without it the gurney has no usable seats. Frameworks: Qbox, QBCore, ESX or standalone. Works with any medical script (see below). The ONX gurney is **not included**: buy it from ONX.
+
+Positions for the **Bison XL Ambulance** and **Yosemite XL Ambulance** come saved in `data/positions.json`. Any other ambulance takes about a minute to set up with `/stretcherpos`.
 
 ## Install
 1. Drop `blaze_stretcher` into your resources folder.
@@ -43,10 +45,12 @@ Commands: `/stretcher` spawns one in front of you, and `/delstretcher` removes t
 
 If a bed control moves the wrong part (for example, Raise and Lower are swapped), fix it in `Config.Bed`: you don't need to change any code.
 
-## Things to test first (Monday)
-1. **`Config.PushMode`**: start with `'drive'`. You'll be using ONX's built-in control seat, so W/S walks it and hold H changes the height. If that pose looks wrong, switch to `'attach'` and tune `Config.Attach.offset`.
-2. **Seats**: `Config.ControlSeat = -1` and `Config.PatientSeat = 0` match ONX's driver and passenger nodes. Swap them if the medic ends up lying down.
-3. **Downed players**: place a downed player with your medical script running. If their death animation fights the gurney pose, see the next section.
+## Troubleshooting
+1. **No options on the gurney, or it has no seats**: `onx-evp-a-shared` isn't started. Start it before the gurney resource.
+2. **`Config.PushMode`**: `'attach'` (default) walks the gurney in front of the medic with a push animation; tune `Config.Attach.offset` if it sits too close or too far. `'drive'` uses ONX's own control seat instead (W/S to walk it).
+3. **Seats**: `Config.ControlSeat = -1` and `Config.PatientSeat = 0` match ONX's driver and passenger nodes. Swap them if the medic ends up lying down.
+4. **Downed players**: if a medical script's death animation fights the gurney pose, see the next section.
+5. **Load or unload acting up**: set `Config.Debug = true`. Every step is logged in F8 and the server console. `/stretcherdebug` shows what the script sees about you and the nearest gurney.
 
 ## Medical script compatibility
 The script works out who is downed by checking things in this order:
@@ -64,3 +68,6 @@ The script works out who is downed by checking things in this order:
 **For other scripts to read:**
 - `LocalPlayer.state.onStretcher` is set while a player is on a stretcher or riding in the ambulance.
 - The client event `blaze_stretcher:onStretcher` fires with `(isOn, entity)`.
+
+## License
+GPL-3.0. See [LICENSE](LICENSE). The ONX gurney and its assets belong to ONX and are not covered by this license.
