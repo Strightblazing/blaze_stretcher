@@ -4,7 +4,7 @@ Config = {}
 Config.Framework = 'auto'
 
 -- Logs every load/unload/push/patient step to F8 and the server console. Turn off when done testing.
-Config.Debug = true
+Config.Debug = false
 
 -- Jobs allowed to use stretchers: [job name] = minimum grade
 Config.Jobs = {
